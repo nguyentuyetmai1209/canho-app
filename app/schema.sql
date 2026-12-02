@@ -31,9 +31,11 @@ CREATE TABLE can_ho (
     toa_nha         TEXT    NOT NULL,
     tang            INTEGER NOT NULL,
     dien_tich       REAL    NOT NULL CHECK (dien_tich > 0),
+    so_phong_ngu    INTEGER CHECK (so_phong_ngu IS NULL OR so_phong_ngu >= 0),
     gia_niem_yet    INTEGER NOT NULL CHECK (gia_niem_yet > 0),
     trang_thai      TEXT    NOT NULL DEFAULT 'Trong'
-                    CHECK (trang_thai IN ('Trong', 'DangThue', 'DangSuaChua'))
+                    CHECK (trang_thai IN ('Trong', 'DangThue', 'DangSuaChua')),
+    mo_ta_noi_that  TEXT
 );
 
 CREATE TABLE tai_khoan (
@@ -60,6 +62,9 @@ CREATE TABLE hop_dong (
     tien_coc        INTEGER NOT NULL CHECK (tien_coc >= 0),
     han_thanh_toan  INTEGER NOT NULL CHECK (han_thanh_toan BETWEEN 1 AND 31),
     trang_thai      TEXT    NOT NULL CHECK (trang_thai IN ('Nhap', 'HieuLuc', 'DaKetThuc')),
+    dieu_khoan      TEXT,
+    ngay_cham_dut   TEXT,
+    ly_do_cham_dut  TEXT,
     CHECK (ngay_ket_thuc > ngay_bat_dau)                        -- RB02
 );
 -- RB01: mỗi căn hộ tối đa một hợp đồng Hiệu lực

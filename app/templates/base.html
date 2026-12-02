@@ -12,6 +12,13 @@
   <span class="ten">Căn hộ dịch vụ</span>
   <nav>
     <a href="{{ url_for('auth.trang_chu') }}">Trang chủ</a>
+    {% if g.tk.vai_tro == 'QuanLy' %}
+      <a href="{{ url_for('rental.ds_can_ho') }}">Căn hộ</a>
+      <a href="{{ url_for('rental.ds_khach_thue') }}">Khách thuê</a>
+      <a href="{{ url_for('rental.ds_hop_dong') }}">Hợp đồng</a>
+    {% else %}
+      <a href="{{ url_for('rental.ho_so_cua_toi') }}">Hồ sơ &amp; Hợp đồng</a>
+    {% endif %}
     <a href="{{ url_for('finance.danh_sach') }}">Hóa đơn</a>
     <a href="{{ url_for('repair.danh_sach') }}">Sửa chữa</a>
     {% if g.tk.vai_tro == 'QuanLy' %}<a href="{{ url_for('finance.bao_cao') }}">Báo cáo</a>{% endif %}

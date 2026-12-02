@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Hồ sơ khách thuê {{ kt.ma_khach }}{% endblock %}
+{% block content %}
+<h1>Hồ sơ khách thuê: {{ kt.ho_ten }} ({{ kt.ma_khach }})</h1>
+
+<form method="post" class="the dong">
+  <div class="hang">
+    <div>
+      <label>Mã khách *</label>
+      <input name="ma_khach" value="{{ kt.ma_khach }}" required>
+    </div>
+    <div>
+      <label>Họ và tên *</label>
+      <input name="ho_ten" value="{{ kt.ho_ten }}" required>
+    </div>
+    <div>
+      <label>Ngày sinh *</label>
+      <input name="ngay_sinh" type="date" value="{{ kt.ngay_sinh }}" required>
+    </div>
+  </div>
+  <div class="hang">
+    <div>
+      <label>Số giấy tờ tùy thân (chỉ quản lý xem) *</label>
+      <input name="so_giay_to" value="{{ kt.so_giay_to }}" required>
+    </div>
+    <div>
+      <label>Số điện thoại *</label>
+      <input name="so_dien_thoai" value="{{ kt.so_dien_thoai }}" required>
+    </div>
+    <div>
+      <label>Email</label>
+      <input name="email" type="email" value="{{ kt.email or '' }}">
+    </div>
+  </div>
+  <label>Địa chỉ thường trú *</label>
+  <input name="dia_chi" value="{{ kt.dia_chi }}" required>
+  <button class="chinh" type="submit">Cập nhật hồ sơ</button>
+  <a class="nut" style="background:#fff;color:var(--chinh);border:1px solid var(--chinh);" href="{{ url_for('rental.ds_khach_thue') }}">Quay lại</a>
+</form>
+
+<div class="the">
+  <div class="hang" style="align-items:center; justify-content:space-between;">
+    <h2 style="margin:0;">Danh sách hợp đồng liên quan</h2>
+    <div style="flex:0 0 auto;"><a class="nut" style="margin-top:0;" href="{{ url_for('rental.tao_hop_dong', khach_thue_id=kt.id) }}">+ Lập hợp đồng mới</a></div>
+  </div>
+  <table class="the-bang" style="margin-top:10px;">
+    <thead><tr><th>Mã HĐ</th><th>Căn hộ</th><th>Ngày bắt đầu</th><th>Ngày kết thúc</th><th class="so-tien">Giá thuê</th><th>Trạng thái</th></tr></thead>
+    <tbody>
+    {% for h in kt.hop_dong %}
+      <tr>
+        <td data-nhan="Mã HĐ"><a href="{{ url_for('rental.chi_tiet_hop_dong', hop_dong_id=h.id) }}">{{ h.ma_hop_dong }}</a></td>
+        <td data-nhan="Căn hộ">{{ h.ma_can_ho }} (Tòa {{ h.toa_nha }}, Tầng {{ h.tang }})</td>
+        <td data-nhan="Bắt đầu">{{ h.ngay_bat_dau }}</td>
+        <td data-nhan="Kết thúc">{{ h.ngay_ket_thuc }}</td>
+        <td data-nhan="Giá thuê" class="so-tien">{{ h.gia_thue|vnd }}</td>
+        <td data-nhan="Trạng thái"><span class="nhan {{ h.trang_thai }}">{{ TRANG_THAI_HOP_DONG[h.trang_thai] }}</span></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6">Khách thuê chưa có hợp đồng nào</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

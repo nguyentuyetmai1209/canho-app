@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Danh sách hợp đồng{% endblock %}
+{% block content %}
+<div class="hang" style="align-items:center; justify-content:space-between;">
+  <h1 style="margin:0;">Danh sách hợp đồng (Tòa {{ g.tk.pham_vi }})</h1>
+  <div style="flex:0 0 auto;"><a class="nut" style="margin-top:0;" href="{{ url_for('rental.tao_hop_dong') }}">+ Lập hợp đồng</a></div>
+</div>
+
+<form method="get" class="the hang" style="margin-top:12px;">
+  <div>
+    <label class="nho">Ngày kết thúc từ</label>
+    <input name="tu_ngay" type="date" value="{{ tu_ngay }}">
+  </div>
+  <div>
+    <label class="nho">Đến ngày</label>
+    <input name="den_ngay" type="date" value="{{ den_ngay }}">
+  </div>
+  <div>
+    <label class="nho">Trạng thái</label>
+    <select name="trang_thai">
+      <option value="">Tất cả</option>
+      {% for k, v in TRANG_THAI_HOP_DONG.items() %}
+        <option value="{{ k }}" {% if trang_thai == k %}selected{% endif %}>{{ v }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="nho">Căn hộ / Khách thuê / Mã HĐ</label>
+    <input name="tu_khoa" value="{{ tu_khoa }}" placeholder="Nhập mã hoặc tên...">
+  </div>
+  <div style="flex:0 0 auto;">
+    <button class="chinh" type="submit">Lọc</button>
+    <a class="nut" style="background:#fff;color:var(--chinh);border:1px solid var(--chinh);" href="{{ url_for('rental.ds_hop_dong') }}">Xóa lọc</a>
+  </div>
+</form>
+
+<div class="cuon">
+<table class="the-bang">
+  <thead>
+    <tr><th>Mã HĐ</th><th>Căn hộ</th><th>Khách thuê</th><th>Bắt đầu</th><th>Kết thúc</th><th class="so-tien">Giá thuê</th><th>Trạng thái</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for h in hop_dong %}
+    <tr>
+      <td data-nhan="Mã HĐ"><a href="{{ url_for('rental.chi_tiet_hop_dong', hop_dong_id=h.id) }}">{{ h.ma_hop_dong }}</a></td>
+      <td data-nhan="Căn hộ">{{ h.ma_can_ho }}</td>
+      <td data-nhan="Khách thuê">{{ h.ho_ten }}</td>
+      <td data-nhan="Bắt đầu">{{ h.ngay_bat_dau }}</td>
+      <td data-nhan="Kết thúc">
+        {{ h.ngay_ket_thuc }}
+        {% if h.con_ngay is not none %}
+          {% if h.con_ngay < 0 %}<span class="nhan TuChoi">quá hạn {{ -h.con_ngay }} ngày</span>
+          {% elif h.con_ngay <= 30 %}<span class="nhan SapHetHan">còn {{ h.con_ngay }} ngày</span>
+          {% else %}<span class="nho">còn {{ h.con_ngay }} ngày</span>{% endif %}
+        {% endif %}
+      </td>
+      <td data-nhan="Giá thuê" class="so-tien">{{ h.gia_thue|vnd }}</td>
+      <td data-nhan="Trạng thái"><span class="nhan {{ h.trang_thai }}">{{ TRANG_THAI_HOP_DONG[h.trang_thai] }}</span></td>
+      <td><a href="{{ url_for('rental.chi_tiet_hop_dong', hop_dong_id=h.id) }}">Chi tiết</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8">Không có hợp đồng phù hợp</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

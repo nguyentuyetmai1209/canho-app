@@ -49,3 +49,7 @@ button.phu { background: #fff; color: var(--chinh); border: 1px solid var(--chin
   th { background: #fff; }
   thead { display: table-header-group; }
 }
+
+.nhan.HieuLuc, .nhan.Trong { background: #e3f2e5; color: var(--ok); }
+.nhan.DangSuaChua, .nhan.SapHetHan { background: var(--vang); color: #8a5300; }
+.nhan.DaKetThuc { background: #eceff4; color: var(--phu); }
