@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Lập hợp đồng thuê{% endblock %}
+{% block content %}
+<h1>Lập hợp đồng thuê mới</h1>
+
+<form method="post" class="the dong">
+  <div class="hang">
+    <div>
+      <label>Mã hợp đồng (để trống để tự sinh)</label>
+      <input name="ma_hop_dong" value="{{ form_data.ma_hop_dong or '' }}" placeholder="VD: HD-2026-07">
+    </div>
+    <div>
+      <label>Căn hộ thuê *</label>
+      <select name="can_ho_id" required>
+        <option value="">-- Chọn căn hộ --</option>
+        {% for c in can_ho_ds %}
+          <option value="{{ c.id }}" {% if form_data.can_ho_id|string == c.id|string %}selected{% endif %}>
+            {{ c.ma_can_ho }} – Tòa {{ c.toa_nha }}, Tầng {{ c.tang }} ({{ TRANG_THAI_CH[c.trang_thai] }}) – {{ c.gia_niem_yet|vnd }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label>Khách thuê *</label>
+      <select name="khach_thue_id" required>
+        <option value="">-- Chọn khách thuê --</option>
+        {% for k in khach_ds %}
+          <option value="{{ k.id }}" {% if form_data.khach_thue_id|string == k.id|string %}selected{% endif %}>
+            {{ k.ma_khach }} – {{ k.ho_ten }} ({{ k.so_dien_thoai }})
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="hang">
+    <div>
+      <label>Ngày bắt đầu *</label>
+      <input name="ngay_bat_dau" type="date" value="{{ form_data.ngay_bat_dau or '' }}" required>
+    </div>
+    <div>
+      <label>Ngày kết thúc *</label>
+      <input name="ngay_ket_thuc" type="date" value="{{ form_data.ngay_ket_thuc or '' }}" required>
+    </div>
+    <div>
+      <label>Hạn thanh toán hằng kỳ (ngày 1–31) *</label>
+      <input name="han_thanh_toan" type="number" min="1" max="31" value="{{ form_data.han_thanh_toan or 5 }}" required>
+    </div>
+  </div>
+
+  <div class="hang">
+    <div>
+      <label>Giá thuê (VNĐ/tháng) *</label>
+      <input name="gia_thue" type="number" min="1" value="{{ form_data.gia_thue or '' }}" required>
+    </div>
+    <div>
+      <label>Tiền cọc (VNĐ, nhập 0 nếu không thu) *</label>
+      <input name="tien_coc" type="number" min="0" value="{{ form_data.tien_coc or 0 }}" required>
+    </div>
+  </div>
+
+  <label>Điều khoản đã thỏa thuận</label>
+  <textarea name="dieu_khoan" placeholder="Đơn giá điện, nước, phí dịch vụ và điều khoản bàn giao...">{{ form_data.dieu_khoan or '' }}</textarea>
+
+  <button class="phu" type="submit" name="hanh_dong" value="nhap">Lưu nháp</button>
+  <button class="chinh" type="submit" name="hanh_dong" value="hieu_luc">Lưu và chuyển Hiệu lực</button>
+  <a class="nut" style="background:#fff;color:var(--chinh);border:1px solid var(--chinh);" href="{{ url_for('rental.ds_hop_dong') }}">Hủy</a>
+</form>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Hồ sơ & Hợp đồng của tôi{% endblock %}
+{% block content %}
+<h1>Hồ sơ &amp; Hợp đồng của tôi</h1>
+
+<div class="the">
+  <h2>Thông tin cá nhân (chỉ xem)</h2>
+  <div class="luoi">
+    <div><div class="nho">Mã khách</div><strong>{{ khach.ma_khach }}</strong></div>
+    <div><div class="nho">Họ và tên</div><strong>{{ khach.ho_ten }}</strong></div>
+    <div><div class="nho">Ngày sinh</div><strong>{{ khach.ngay_sinh }}</strong></div>
+    <div><div class="nho">Số điện thoại</div><strong>{{ khach.so_dien_thoai }}</strong></div>
+    <div><div class="nho">Email</div><strong>{{ khach.email or '—' }}</strong></div>
+    <div><div class="nho">Địa chỉ thường trú</div><strong>{{ khach.dia_chi }}</strong></div>
+  </div>
+</div>
+
+<div class="the">
+  <h2>Danh sách hợp đồng của tôi</h2>
+  <table class="the-bang">
+    <thead><tr><th>Mã HĐ</th><th>Căn hộ</th><th>Thời hạn</th><th class="so-tien">Giá thuê</th><th class="so-tien">Tiền cọc</th><th>Trạng thái</th><th></th></tr></thead>
+    <tbody>
+    {% for h in hop_dong %}
+      <tr>
+        <td data-nhan="Mã HĐ">{{ h.ma_hop_dong }}</td>
+        <td data-nhan="Căn hộ">{{ h.ma_can_ho }} (Tòa {{ h.toa_nha }}, Tầng {{ h.tang }})</td>
+        <td data-nhan="Thời hạn">{{ h.ngay_bat_dau }} → {{ h.ngay_ket_thuc }}</td>
+        <td data-nhan="Giá thuê" class="so-tien">{{ h.gia_thue|vnd }}</td>
+        <td data-nhan="Tiền cọc" class="so-tien">{{ h.tien_coc|vnd }}</td>
+        <td data-nhan="Trạng thái"><span class="nhan {{ h.trang_thai }}">{{ TRANG_THAI_HOP_DONG[h.trang_thai] }}</span></td>
+        <td><a href="{{ url_for('rental.chi_tiet_hop_dong', hop_dong_id=h.id) }}">Xem chi tiết</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7">Tài khoản hiện chưa gắn với hợp đồng thuê nào</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Danh sách căn hộ{% endblock %}
+{% block content %}
+<div class="hang" style="align-items:center; justify-content:space-between;">
+  <h1 style="margin:0;">Danh sách căn hộ (Tòa {{ g.tk.pham_vi }})</h1>
+  <div style="flex:0 0 auto;"><a class="nut" style="margin-top:0;" href="{{ url_for('rental.tao_can_ho') }}">+ Thêm căn hộ</a></div>
+</div>
+
+<form method="get" class="the hang" style="margin-top:12px;">
+  <div>
+    <label class="nho">Tìm theo mã / số căn hộ</label>
+    <input name="tu_khoa" value="{{ tu_khoa }}" placeholder="Nhập mã hoặc số căn hộ...">
+  </div>
+  <div>
+    <label class="nho">Tình trạng</label>
+    <select name="trang_thai">
+      <option value="">Tất cả</option>
+      {% for k, v in TRANG_THAI_CH.items() %}
+        <option value="{{ k }}" {% if trang_thai == k %}selected{% endif %}>{{ v }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="nho">Tầng</label>
+    <input name="tang" type="number" min="1" value="{{ tang }}" placeholder="Tất cả">
+  </div>
+  <div style="flex:0 0 auto;">
+    <button class="chinh" type="submit">Lọc</button>
+    <a class="nut" style="background:#fff;color:var(--chinh);border:1px solid var(--chinh);" href="{{ url_for('rental.ds_can_ho') }}">Xóa lọc</a>
+  </div>
+</form>
+
+<div class="cuon">
+<table class="the-bang">
+  <thead>
+    <tr>
+      <th>Mã căn hộ</th><th>Số căn</th><th>Tòa</th><th>Tầng</th><th>Diện tích (m²)</th>
+      <th>Phòng ngủ</th><th class="so-tien">Giá niêm yết</th><th>Tình trạng</th><th>Khách đang thuê</th><th></th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for c in can_ho %}
+    <tr>
+      <td data-nhan="Mã căn hộ"><a href="{{ url_for('rental.sua_can_ho', can_ho_id=c.id) }}">{{ c.ma_can_ho }}</a></td>
+      <td data-nhan="Số căn">{{ c.so_can_ho }}</td>
+      <td data-nhan="Tòa">{{ c.toa_nha }}</td>
+      <td data-nhan="Tầng">{{ c.tang }}</td>
+      <td data-nhan="Diện tích">{{ c.dien_tich }}</td>
+      <td data-nhan="Phòng ngủ">{{ c.so_phong_ngu if c.so_phong_ngu is not none else '—' }}</td>
+      <td data-nhan="Giá niêm yết" class="so-tien">{{ c.gia_niem_yet|vnd }}</td>
+      <td data-nhan="Tình trạng"><span class="nhan {{ c.trang_thai }}">{{ TRANG_THAI_CH[c.trang_thai] }}</span></td>
+      <td data-nhan="Khách đang thuê">
+        {% if c.khach_dang_thue %}
+          <a href="{{ url_for('rental.chi_tiet_hop_dong', hop_dong_id=c.hop_dong_id) }}">{{ c.khach_dang_thue }}</a>
+        {% else %}—{% endif %}
+      </td>
+      <td><a href="{{ url_for('rental.sua_can_ho', can_ho_id=c.id) }}">Xem / Sửa</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="10">Không có căn hộ phù hợp</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="nho">Hiển thị {{ can_ho|length }} căn hộ. Giá niêm yết chỉ để tham chiếu; giá thực tế ghi trong hợp đồng.</p>
+{% endblock %}

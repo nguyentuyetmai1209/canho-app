@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Danh sách khách thuê{% endblock %}
+{% block content %}
+<div class="hang" style="align-items:center; justify-content:space-between;">
+  <h1 style="margin:0;">Danh sách khách thuê</h1>
+  <div style="flex:0 0 auto;"><a class="nut" style="margin-top:0;" href="{{ url_for('rental.tao_khach_thue') }}">+ Thêm khách thuê</a></div>
+</div>
+
+<form method="get" class="the hang" style="margin-top:12px;">
+  <div>
+    <label class="nho">Tìm theo mã khách, họ tên, SĐT hoặc mã căn hộ</label>
+    <input name="tu_khoa" value="{{ tu_khoa }}" placeholder="VD: KT-01, Nguyễn Văn A, 0900..., CH-101">
+  </div>
+  <div style="flex:0 0 auto;">
+    <button class="chinh" type="submit">Tìm kiếm</button>
+    <a class="nut" style="background:#fff;color:var(--chinh);border:1px solid var(--chinh);" href="{{ url_for('rental.ds_khach_thue') }}">Xóa lọc</a>
+  </div>
+</form>
+
+<div class="cuon">
+<table class="the-bang">
+  <thead><tr><th>Mã khách</th><th>Họ và tên</th><th>Số điện thoại</th><th>Căn đang thuê</th><th>Trạng thái HĐ</th><th></th></tr></thead>
+  <tbody>
+  {% for k in khach_thue %}
+    <tr>
+      <td data-nhan="Mã khách"><a href="{{ url_for('rental.chi_tiet_khach_thue', khach_thue_id=k.id) }}">{{ k.ma_khach }}</a></td>
+      <td data-nhan="Họ và tên">{{ k.ho_ten }}</td>
+      <td data-nhan="Số điện thoại">{{ k.so_dien_thoai }}</td>
+      <td data-nhan="Căn đang thuê">{{ k.can_ho_hien_tai or '—' }}</td>
+      <td data-nhan="Trạng thái HĐ">
+        {% if k.trang_thai_hd %}<span class="nhan {{ k.trang_thai_hd }}">{{ TRANG_THAI_HOP_DONG[k.trang_thai_hd] }}</span>{% else %}Chưa có HĐ{% endif %}
+      </td>
+      <td><a href="{{ url_for('rental.chi_tiet_khach_thue', khach_thue_id=k.id) }}">Mở hồ sơ</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6">Không tìm thấy khách thuê phù hợp</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

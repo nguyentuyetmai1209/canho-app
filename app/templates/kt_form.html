@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Thêm khách thuê{% endblock %}
+{% block content %}
+<h1>Thêm hồ sơ khách thuê</h1>
+<form method="post" class="the dong">
+  <div class="hang">
+    <div>
+      <label>Mã khách (để trống để tự sinh)</label>
+      <input name="ma_khach" value="{{ kt.ma_khach or '' }}" placeholder="VD: KT-08">
+    </div>
+    <div>
+      <label>Họ và tên *</label>
+      <input name="ho_ten" value="{{ kt.ho_ten or '' }}" required>
+    </div>
+    <div>
+      <label>Ngày sinh *</label>
+      <input name="ngay_sinh" type="date" value="{{ kt.ngay_sinh or '' }}" required>
+    </div>
+  </div>
+  <div class="hang">
+    <div>
+      <label>Số giấy tờ tùy thân (CCCD/Hộ chiếu) *</label>
+      <input name="so_giay_to" value="{{ kt.so_giay_to or '' }}" required>
+    </div>
+    <div>
+      <label>Số điện thoại *</label>
+      <input name="so_dien_thoai" value="{{ kt.so_dien_thoai or '' }}" required placeholder="09xxxxxxxx">
+    </div>
+    <div>
+      <label>Email</label>
+      <input name="email" type="email" value="{{ kt.email or '' }}">
+    </div>
+  </div>
+  <label>Địa chỉ thường trú *</label>
+  <input name="dia_chi" value="{{ kt.dia_chi or '' }}" required>
+  <button class="chinh" type="submit">Lưu hồ sơ</button>
+  <a class="nut" style="background:#fff;color:var(--chinh);border:1px solid var(--chinh);" href="{{ url_for('rental.ds_khach_thue') }}">Hủy</a>
+</form>
+{% endblock %}

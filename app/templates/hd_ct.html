@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Hợp đồng {{ hd.ma_hop_dong }}{% endblock %}
+{% block content %}
+<h1>Hợp đồng {{ hd.ma_hop_dong }} <span class="nhan {{ hd.trang_thai }}">{{ TRANG_THAI_HOP_DONG[hd.trang_thai] }}</span></h1>
+
+<div class="the luoi">
+  <div><div class="nho">Căn hộ</div><strong>{{ hd.ma_can_ho }}</strong> (Tòa {{ hd.toa_nha }}, Tầng {{ hd.tang }}, {{ hd.dien_tich }} m²)</div>
+  <div><div class="nho">Khách thuê</div><strong>{{ hd.ho_ten }}</strong> ({{ hd.ma_khach }} · {{ hd.so_dien_thoai }})</div>
+  <div><div class="nho">Thời hạn thuê</div><strong>{{ hd.ngay_bat_dau }} → {{ hd.ngay_ket_thuc }}</strong></div>
+  <div><div class="nho">Giá thuê / Tiền cọc</div><strong>{{ hd.gia_thue|vnd }}</strong> / Cọc {{ hd.tien_coc|vnd }}</div>
+</div>
+
+<div class="the">
+  <p><strong>Ngày lập:</strong> {{ hd.ngay_lap }} · <strong>Hạn thanh toán hằng kỳ:</strong> Ngày {{ hd.han_thanh_toan }} hằng tháng</p>
+  <p><strong>Điều khoản thỏa thuận:</strong> {{ hd.dieu_khoan or 'Theo nội quy và thỏa thuận chuẩn của cơ sở.' }}</p>
+  {% if hd.trang_thai == 'DaKetThuc' %}
+    <p><strong>Ngày chấm dứt:</strong> {{ hd.ngay_cham_dut or hd.ngay_ket_thuc }} · <strong>Lý do:</strong> {{ hd.ly_do_cham_dut or 'Hết hạn hợp đồng' }}</p>
+  {% endif %}
+</div>
+
+{% if g.tk.vai_tro == 'QuanLy' %}
+  {% if hd.trang_thai == 'Nhap' %}
+  <div class="the">
+    <h2>Kích hoạt hợp đồng</h2>
+    <form method="post" action="{{ url_for('rental.kich_hoat_hop_dong', hop_dong_id=hd.id) }}">
+      <p class="nho">Hệ thống sẽ kiểm tra căn hộ chưa có hợp đồng hiệu lực nào khác và tự động chuyển trạng thái căn hộ sang Đang thuê.</p>
+      <button class="chinh" type="submit">Chuyển sang Hiệu lực</button>
+    </form>
+  </div>
+  {% elif hd.trang_thai == 'HieuLuc' %}
+  <div class="the">
+    <h2>Gia hạn hợp đồng</h2>
+    <form method="post" action="{{ url_for('rental.gia_han_hop_dong', hop_dong_id=hd.id) }}" class="dong">
+      <div class="hang">
+        <div>
+          <label>Ngày kết thúc mới *</label>
+          <input name="ngay_ket_thuc_moi" type="date" required>
+        </div>
+        <div>
+          <label>Giá thuê mới (để trống nếu giữ nguyên {{ hd.gia_thue|vnd }})</label>
+          <input name="gia_thue_moi" type="number" min="1">
+        </div>
+      </div>
+      <label>Cập nhật điều khoản (tùy chọn)</label>
+      <textarea name="dieu_khoan_moi">{{ hd.dieu_khoan or '' }}</textarea>
+      <button class="chinh" type="submit">Xác nhận gia hạn</button>
+    </form>
+  </div>
+
+  <div class="the">
+    <h2>Kết thúc hợp đồng</h2>
+    <form method="post" action="{{ url_for('rental.ket_thuc_hop_dong', hop_dong_id=hd.id) }}" class="dong">
+      <div class="hang">
+        <div>
+          <label>Ngày chấm dứt *</label>
+          <input name="ngay_cham_dut" type="date" required>
+        </div>
+        <div>
+          <label>Trạng thái căn hộ sau kết thúc *</label>
+          <select name="trang_thai_can_ho_sau">
+            <option value="Trong">Trống</option>
+            <option value="DangSuaChua">Đang sửa chữa</option>
+          </select>
+        </div>
+      </div>
+      <label>Lý do chấm dứt / Ghi chú thanh lý *</label>
+      <input name="ly_do_cham_dut" required placeholder="VD: Hết hạn hợp đồng, đã đối chiếu điện nước và hoàn cọc">
+      <button class="phu" type="submit" style="border-color:var(--loi);color:var(--loi);">Kết thúc hợp đồng</button>
+    </form>
+  </div>
+  {% endif %}
+  <a class="nut" style="background:#fff;color:var(--chinh);border:1px solid var(--chinh);" href="{{ url_for('rental.ds_hop_dong') }}">Quay lại danh sách</a>
+{% else %}
+  <a class="nut" style="background:#fff;color:var(--chinh);border:1px solid var(--chinh);" href="{{ url_for('rental.ho_so_cua_toi') }}">Quay lại hồ sơ của tôi</a>
+{% endif %}
+{% endblock %}
