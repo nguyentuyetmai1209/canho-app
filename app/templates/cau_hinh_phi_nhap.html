@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Cấu hình phí{% endblock %}
+{% block content %}
+<h1>Cấu hình phí theo hợp đồng/kỳ</h1>
+<p>Nhập đơn giá riêng cho hợp đồng/kỳ. Không dùng giá mẫu làm mặc định.</p>
+<form method="post" class="the-bang">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+ <p><label>Hợp đồng <select name="hop_dong_id" required>{% for h in hop_dong %}<option value="{{ h.id }}">{{ h.ma_can_ho }} – {{ h.ma_hop_dong }}</option>{% endfor %}</select></label></p>
+ <p><label>Kỳ (MM/YYYY) <input name="ky" placeholder="11/2026" required pattern="(0[1-9]|1[0-2])/[0-9]{4}"></label></p>
+ <p><label>Đơn giá điện (đ/kWh) <input name="don_gia_dien" type="number" min="0" step="1" required></label></p>
+ <p><label>Đơn giá nước <input name="don_gia_nuoc" type="number" min="0" step="1" required></label></p>
+ <p><label>Phí dịch vụ tháng (đ) <input name="phi_dich_vu" type="number" min="0" step="1" required></label></p>
+ <button type="submit">Lưu cấu hình phí</button>
+</form>
+{% endblock %}

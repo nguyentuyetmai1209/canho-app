@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}Lập hóa đơn{% endblock %}
+{% block content %}
+<h1>Lập hóa đơn tự động theo kỳ</h1>
+<p>Chỉ lập từ ngày 01 tháng sau kỳ chốt. Phải có chỉ số điện nước và cấu hình phí cho đúng kỳ.
+Hệ thống chặn hóa đơn trùng, không chia chỉ số cho nhiều hợp đồng cùng căn/kỳ.</p>
+<form method="post" class="the-bang">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+ <p><label>Hợp đồng <select name="hop_dong_id" required>{% for h in hop_dong %}<option value="{{ h.id }}">{{ h.ma_can_ho }} – {{ h.ma_hop_dong }}</option>{% endfor %}</select></label></p>
+ <p><label>Kỳ cần lập (MM/YYYY) <input name="ky" placeholder="11/2026" required pattern="(0[1-9]|1[0-2])/[0-9]{4}"></label></p>
+ <p><label>Ngày lập <input name="ngay_lap" type="date" value="{{ hom_nay }}" required></label></p>
+ <button type="submit">Lập hóa đơn</button>
+</form>
+{% endblock %}

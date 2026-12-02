@@ -37,6 +37,7 @@
 <div class="the khong-in">
   <h2>Ghi nhận thanh toán</h2>
   <form method="post" action="{{ url_for('finance.thanh_toan', hd_id=h.id) }}" class="dong">
+    <input type="hidden" name="ma_yeu_cau" value="{{ ma_yeu_cau }}"> {# QD09_PATCH_V1 #}
     <div class="hang">
       <div><label for="ngay">Ngày thanh toán</label><input id="ngay" name="ngay" type="date" required></div>
       <div><label for="so_tien">Số tiền (đồng)</label><input id="so_tien" name="so_tien" inputmode="numeric" required></div>
