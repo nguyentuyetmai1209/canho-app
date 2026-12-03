@@ -1,12 +1,35 @@
-"""Xuất ảnh giao diện phục vụ báo cáo: render trang bằng test client (CSDL mẫu), chụp bằng Chrome headless."""
-import subprocess, sys
+"""Xuất ảnh giao diện phục vụ báo cáo: render trang bằng test client (CSDL mẫu), chụp bằng Chrome/Edge headless."""
+import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 from app import create_app
 
-CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+
+def _tim_trinh_duyet() -> str:
+    ung_vien = [
+        os.environ.get("CHROME_BIN", ""),
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        shutil.which("google-chrome") or "",
+        shutil.which("chromium") or "",
+        shutil.which("msedge") or "",
+    ]
+    for p in ung_vien:
+        if p and Path(p).exists():
+            return p
+    raise FileNotFoundError("Không tìm thấy Chrome hoặc Edge; đặt biến môi trường CHROME_BIN.")
+
+
+CHROME = _tim_trinh_duyet()
 OUT = Path(sys.argv[1]); OUT.mkdir(parents=True, exist_ok=True)
-CSS = (Path(__file__).resolve().parents[1] / "app/static/style.css").as_uri()
+CSS_PATH = Path(__file__).resolve().parents[1] / "app/static/style.css"
+CSS = CSS_PATH.as_uri()
 app = create_app()
 
 TRANG = [  # (tài khoản, đường dẫn, tên tệp, kích thước cửa sổ)
@@ -31,7 +54,7 @@ for ten_tk, url, ten, (w, h) in TRANG:
     html = c.get(url).get_data(as_text=True).replace("/static/style.css", CSS)
     mobile = w < 600
     if mobile:  # giả lập màn hình điện thoại: áp dụng quy tắc @media (max-width: 600px) và khóa chiều rộng 390 px
-        css = Path(CSS.replace("file://", "")).read_text(encoding="utf-8")
+        css = CSS_PATH.read_text(encoding="utf-8")
         khoi = css[css.index("@media (max-width: 600px) {") + len("@media (max-width: 600px) {"):css.index("@media print")].rstrip().rstrip("}")
         html = html.replace("</head>", f"<style>html,body{{width:{w}px;overflow:hidden}} {khoi}</style></head>")
     f = OUT / f"{ten}.html"; f.write_text(html, encoding="utf-8")

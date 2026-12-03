@@ -5,4 +5,4 @@ openpyxl==3.1.5     # đọc bộ dữ liệu data/Bo_du_lieu_quan_ly_can_ho.xls
 pytest==8.3.3
 pytest-cov==5.0.0
 pypdf==5.1.0        # chỉ dùng trong kiểm thử: đọc chữ tiếng Việt trong PDF
-pillow==10.4.0      # chỉ dùng cho scripts/chup_giao_dien.py
+pillow>=10.4.0      # chỉ dùng cho scripts/chup_giao_dien.py (tương thích Windows Python 3.10–3.14 & macOS)

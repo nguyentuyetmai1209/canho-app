@@ -3,6 +3,11 @@
 __pycache__/
 *.pyc
 instance/
+uploads/
+*.sqlite3
+*.db
+.env
+.env.*
 .pytest_cache/
 .coverage
 htmlcov/

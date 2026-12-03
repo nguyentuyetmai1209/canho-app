@@ -1,0 +1,57 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.0, pytest-8.3.3, pluggy-1.7.0
+rootdir: <canho-app>
+configfile: pytest.ini
+testpaths: tests
+plugins: cov-5.0.0
+collected 177 items
+
+tests\test_bao_mat_bo_sung.py .......                                    [  3%]
+tests\test_cho_thue.py ......................                            [ 16%]
+tests\test_dien_nuoc_hoa_don.py ..............                           [ 24%]
+tests\test_migrate.py ....                                               [ 26%]
+tests\test_phan_quyen.py .........                                       [ 31%]
+tests\test_pse.py ................                                       [ 40%]
+tests\test_qd09.py .....                                                 [ 43%]
+tests\test_sua_chua.py ......................                            [ 55%]
+tests\test_tai_chinh_long.py ....                                        [ 58%]
+tests\test_tai_khoan.py ......                                           [ 61%]
+tests\test_thanh_toan.py ................                                [ 70%]
+tests\test_tich_hop.py .................................                 [ 89%]
+tests\test_tinh_phi.py ...................                               [100%]
+
+---------- coverage: platform win32, python 3.14.0-final-0 -----------
+Name                                Stmts   Miss  Cover   Missing
+-----------------------------------------------------------------
+app\__init__.py                       131     18    86%   56, 102-108, 114-122, 161
+app\db.py                             118      3    97%   46, 59, 208
+app\migrate.py                        100      4    96%   607, 610-612
+app\routes\__init__.py                  0      0   100%
+app\routes\auth.py                     91      9    90%   39, 43-44, 54, 101, 104, 106, 108, 114
+app\routes\cong_khai.py               142     17    88%   16-17, 35, 50-52, 92-93, 103-105, 136-138, 148-149, 179
+app\routes\dien_nuoc_hoa_don.py        15      0   100%
+app\routes\finance.py                  82      3    96%   30, 69, 83
+app\routes\khach.py                    39      1    97%   14
+app\routes\quan_ly.py                 368     81    78%   54, 75, 91-92, 96-106, 115-116, 130, 138-143, 155-157, 168-174, 181-186, 200-202, 261, 263, 277-281, 292-295, 306-309, 339-341, 358-359, 389-391, 400, 409-412, 426-429, 445, 457-458, 470-471, 478-484
+app\routes\repair.py                   97     15    85%   70, 91, 93, 107-108, 115-120, 126-129
+app\seed_pse.py                       181      6    97%   44, 59, 243-245, 273
+app\services\__init__.py               10      0   100%
+app\services\bao_cao.py                45      1    98%   47
+app\services\cho_thue.py              409     90    78%   37-38, 62-71, 116, 120, 125, 136-138, 146, 175, 191, 194-195, 207-209, 231, 236, 239, 241, 243, 246, 248, 250, 255, 259, 281-282, 293, 295, 301, 307-309, 324, 327, 331, 336, 338, 342, 351, 356-358, 368, 381, 402-403, 420, 422, 426, 437, 458, 466-471, 479, 483, 485, 487, 498-500, 505-511, 525, 527, 548-553
+app\services\dien_nuoc.py              27      4    85%   16, 21-23
+app\services\dien_nuoc_hoa_don.py     166     21    87%   25, 28, 34, 37-38, 44-45, 57, 76, 109-111, 142, 145, 158, 178, 184, 190, 193, 217-218, 220
+app\services\finance.py               137     11    92%   23, 46-47, 49, 53, 109, 114-116, 118, 134
+app\services\ho_so.py                  92      5    95%   32, 78, 117, 119, 127
+app\services\ho_so_thue.py            195     38    81%   69, 71-72, 74, 80, 87, 102-104, 116, 137, 140, 142, 147, 149, 151, 153, 155, 157, 160, 163, 168, 176, 178, 195, 197, 199, 203, 206, 215-216, 247-248, 260, 262, 265, 274, 276
+app\services\hoa_don_thang.py         133     28    79%   28-30, 36-37, 56-58, 70, 74, 87, 91, 94, 97, 129-133, 147-148, 162-165, 187-189, 196
+app\services\hop_dong_pdf.py          119      6    95%   53-54, 60-61, 128, 177
+app\services\phan_quyen.py             46      5    89%   33, 46, 52, 57, 67
+app\services\repair.py                148     13    91%   59, 81, 87, 106-108, 116, 139, 143, 153, 155, 183-184
+app\services\thanh_toan_qr.py          93     14    85%   63, 66, 93, 95, 99-101, 105-107, 109, 111, 132-133
+app\services\thong_bao.py              28      2    93%   64-65
+app\services\tinh_phi.py               66      6    91%   26-27, 29, 36, 48, 72
+-----------------------------------------------------------------
+TOTAL                                3078    401    87%
+
+
+======================= 177 passed in 376.88s (0:06:16) =======================
