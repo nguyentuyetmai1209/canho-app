@@ -5,6 +5,7 @@ các bảng cần đổi ràng buộc CHECK được dựng lại theo quy trìn
 xóa bảng cũ, đổi tên) với foreign_keys tắt tạm thời và kiểm tra foreign_key_check trước khi xác nhận.
 Chạy: flask --app app migrate
 """
+import re
 import sqlite3
 
 BEN_A_MAC_DINH = ("Công ty TNHH Căn hộ dịch vụ Minh An", "001080000000",
@@ -588,7 +589,189 @@ def m003_ho_so_pdf_qr(conn):
     conn.execute("CREATE UNIQUE INDEX ux_thanh_toan_ma_gd ON thanh_toan(ma_giao_dich) WHERE ma_giao_dich IS NOT NULL")
 
 
-MIGRATIONS = [(1, m001_cho_thue), (2, m002_tai_chinh), (3, m003_ho_so_pdf_qr)]
+def m004_gui_email(conn):
+    """Gửi thông báo qua email (SMTP): lưu thời điểm gửi và lý do lỗi để người quản lý gửi lại."""
+    cot = {r[1] for r in conn.execute("PRAGMA table_info(thong_bao)")}
+    if "thoi_diem_gui" not in cot:
+        conn.execute("ALTER TABLE thong_bao ADD COLUMN thoi_diem_gui TEXT")
+    if "loi_gui" not in cot:
+        conn.execute("ALTER TABLE thong_bao ADD COLUMN loi_gui TEXT")
+
+
+def m005_vai_tro_nhat_ky(conn):
+    """RBAC ba cấp cho tài khoản nội bộ (Quản trị – Quản lý tòa – Nhân viên) và nhật ký thao tác không sửa/xóa được."""
+    cot = {r[1] for r in conn.execute("PRAGMA table_info(tai_khoan)")}
+    if "chuc_vu" not in cot:
+        conn.execute("""ALTER TABLE tai_khoan ADD COLUMN chuc_vu TEXT
+                        CHECK (chuc_vu IS NULL OR chuc_vu IN ('QuanTri', 'QuanLyToa', 'NhanVien'))""")
+    conn.execute("UPDATE tai_khoan SET chuc_vu='QuanLyToa' WHERE vai_tro='QuanLy' AND chuc_vu IS NULL")
+    _chay_nhieu(conn, """
+    CREATE TABLE IF NOT EXISTS nhat_ky_thao_tac (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        tai_khoan_id  INTEGER REFERENCES tai_khoan(id),
+        ten_dang_nhap TEXT,
+        vai_tro       TEXT,
+        hanh_dong     TEXT    NOT NULL,
+        doi_tuong     TEXT,
+        doi_tuong_id  TEXT,
+        chi_tiet      TEXT,
+        ket_qua       TEXT    NOT NULL DEFAULT 'ThanhCong' CHECK (ket_qua IN ('ThanhCong', 'TuChoi', 'Loi')),
+        dia_chi_ip    TEXT,
+        thoi_diem     TEXT    NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_nhat_ky_thoi_diem ON nhat_ky_thao_tac(thoi_diem);
+    CREATE INDEX IF NOT EXISTS ix_nhat_ky_tai_khoan ON nhat_ky_thao_tac(tai_khoan_id, thoi_diem);
+    CREATE TRIGGER IF NOT EXISTS trg_nhat_ky_khong_sua BEFORE UPDATE ON nhat_ky_thao_tac
+    BEGIN SELECT RAISE(ABORT, 'Nhật ký thao tác không được sửa'); END;
+    CREATE TRIGGER IF NOT EXISTS trg_nhat_ky_khong_xoa BEFORE DELETE ON nhat_ky_thao_tac
+    BEGIN SELECT RAISE(ABORT, 'Nhật ký thao tác không được xóa'); END
+    """)
+
+
+def _dung_lai_giu_rang_buoc(conn, ten, ddl_moi, cot_chep):
+    """Như _dung_lai nhưng giữ lại mọi trigger và chỉ mục đang gắn với bảng (DROP TABLE xóa chúng)."""
+    giu = [r[0] for r in conn.execute("SELECT sql FROM sqlite_master WHERE tbl_name=? AND type IN ('trigger','index') "
+                                      "AND sql IS NOT NULL ORDER BY type DESC", (ten,))]
+    # Trigger của bảng khác (vd. trg_hoa_don_khoa_tong) nhắc tới `ten`: đổi tên kiểu cũ để SQLite không kiểm tra lại
+    # chúng trong khoảng giữa DROP và RENAME (quy trình 12 bước của SQLite cho thay đổi lược đồ).
+    conn.execute("PRAGMA legacy_alter_table = ON")
+    try:
+        _dung_lai(conn, ten, ddl_moi, cot_chep)
+    finally:
+        conn.execute("PRAGMA legacy_alter_table = OFF")
+    for sql in giu:
+        conn.execute(sql)
+
+
+def m006_tra_phong_lich_su(conn):
+    """v6 – sửa lỗi + mở rộng:
+    - BUG-01/07: hóa đơn tháng lưu chỉ số nước (dùng chung lõi tính phí với luồng điện nước).
+    - BUG-04: link hồ sơ có hạn dùng, thu hồi được (người thu hồi, thời điểm).
+    - Trả phòng: biên bản kiểm tra hiện trạng + quyết toán tiền cọc (chỉ ghi thêm, ràng buộc công thức ở CSDL);
+      thanh toán thêm phương thức 'CanTruCoc' để cấn trừ công nợ vào tiền cọc.
+    - Audit log trước/sau: bảng lich_su_du_lieu (chỉ ghi thêm) + mã request liên kết với nhat_ky_thao_tac.
+    """
+    for cot in ("chi_so_nuoc_dau REAL CHECK (chi_so_nuoc_dau IS NULL OR chi_so_nuoc_dau >= 0)",
+                "chi_so_nuoc_cuoi REAL CHECK (chi_so_nuoc_cuoi IS NULL OR chi_so_nuoc_cuoi >= 0)"):
+        conn.execute(f"ALTER TABLE hoa_don ADD COLUMN {cot}")
+    for cot in ("het_han_truy_cap TEXT", "thu_hoi_luc TEXT", "nguoi_thu_hoi INTEGER REFERENCES tai_khoan(id)"):
+        conn.execute(f"ALTER TABLE ho_so_thue ADD COLUMN {cot}")
+
+    _dung_lai_giu_rang_buoc(conn, "thanh_toan", """CREATE TABLE thanh_toan__moi (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        hoa_don_id      INTEGER NOT NULL REFERENCES hoa_don(id),
+        ngay_thanh_toan TEXT    NOT NULL,
+        so_tien         INTEGER NOT NULL CHECK (so_tien > 0),
+        phuong_thuc     TEXT    NOT NULL CHECK (phuong_thuc IN ('TienMat', 'ChuyenKhoan', 'CanTruCoc')),
+        ghi_chu         TEXT,
+        nguoi_ghi_nhan  INTEGER NOT NULL REFERENCES tai_khoan(id),
+        thoi_diem_ghi   TEXT    NOT NULL,
+        ma_giao_dich    TEXT,
+        nguon_xac_nhan  TEXT CHECK (nguon_xac_nhan IS NULL OR nguon_xac_nhan IN ('QuanLyGhiNhan', 'QuanLyDoiSoat', 'NhaCungCap',
+                                                                                  'MoPhongDemo', 'QuyetToanCoc')))""",
+                            ["id", "hoa_don_id", "ngay_thanh_toan", "so_tien", "phuong_thuc", "ghi_chu", "nguoi_ghi_nhan",
+                             "thoi_diem_ghi", "ma_giao_dich", "nguon_xac_nhan"])
+
+    _chay_nhieu(conn, """
+    CREATE TABLE quyet_toan_tra_phong (
+        hop_dong_id         INTEGER PRIMARY KEY REFERENCES hop_dong(id),
+        ngay_tra_phong      TEXT    NOT NULL,
+        chi_so_dien_chot    REAL    NOT NULL CHECK (chi_so_dien_chot >= 0),
+        chi_so_nuoc_chot    REAL    CHECK (chi_so_nuoc_chot IS NULL OR chi_so_nuoc_chot >= 0),
+        so_ngay_chua_tinh   INTEGER NOT NULL DEFAULT 0 CHECK (so_ngay_chua_tinh >= 0),
+        tien_phong_cuoi     INTEGER NOT NULL CHECK (tien_phong_cuoi >= 0),
+        tien_dien_nuoc_cuoi INTEGER NOT NULL CHECK (tien_dien_nuoc_cuoi >= 0),
+        cong_no_hoa_don     INTEGER NOT NULL CHECK (cong_no_hoa_don >= 0),
+        khau_tru_hu_hong    INTEGER NOT NULL CHECK (khau_tru_hu_hong >= 0),
+        tien_coc            INTEGER NOT NULL CHECK (tien_coc >= 0),
+        tien_hoan           INTEGER NOT NULL CHECK (tien_hoan >= 0),
+        khach_tra_them      INTEGER NOT NULL CHECK (khach_tra_them >= 0),
+        ghi_chu             TEXT,
+        nguoi_lap           INTEGER NOT NULL REFERENCES tai_khoan(id),
+        thoi_diem           TEXT    NOT NULL,
+        CHECK (tien_hoan = 0 OR khach_tra_them = 0),
+        CHECK (tien_hoan - khach_tra_them
+               = tien_coc - cong_no_hoa_don - tien_phong_cuoi - tien_dien_nuoc_cuoi - khau_tru_hu_hong)
+    );
+    CREATE TABLE hang_muc_kiem_tra (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        hop_dong_id     INTEGER NOT NULL REFERENCES quyet_toan_tra_phong(hop_dong_id),
+        hang_muc        TEXT    NOT NULL CHECK (length(trim(hang_muc)) > 0),
+        tinh_trang      TEXT    NOT NULL CHECK (tinh_trang IN ('Tot', 'HuHong', 'Thieu')),
+        chi_phi         INTEGER NOT NULL DEFAULT 0 CHECK (chi_phi >= 0),
+        ghi_chu         TEXT,
+        CHECK (tinh_trang != 'Tot' OR chi_phi = 0)
+    );
+    CREATE INDEX ix_hang_muc_hop_dong ON hang_muc_kiem_tra(hop_dong_id);
+    CREATE TRIGGER trg_quyet_toan_khong_sua BEFORE UPDATE ON quyet_toan_tra_phong BEGIN SELECT RAISE(ABORT, 'Quyết toán trả phòng không được sửa'); END;
+    CREATE TRIGGER trg_quyet_toan_khong_xoa BEFORE DELETE ON quyet_toan_tra_phong BEGIN SELECT RAISE(ABORT, 'Quyết toán trả phòng không được xóa'); END;
+    CREATE TRIGGER trg_hang_muc_khong_sua BEFORE UPDATE ON hang_muc_kiem_tra BEGIN SELECT RAISE(ABORT, 'Biên bản kiểm tra không được sửa'); END;
+    CREATE TRIGGER trg_hang_muc_khong_xoa BEFORE DELETE ON hang_muc_kiem_tra BEGIN SELECT RAISE(ABORT, 'Biên bản kiểm tra không được xóa'); END;
+    CREATE TRIGGER trg_quyet_toan_hop_dong BEFORE INSERT ON quyet_toan_tra_phong
+        WHEN NOT EXISTS (SELECT 1 FROM hop_dong h WHERE h.id=NEW.hop_dong_id AND h.trang_thai='HieuLuc'
+                         AND NEW.ngay_tra_phong BETWEEN h.ngay_bat_dau AND h.ngay_ket_thuc AND NEW.tien_coc=h.tien_coc)
+        BEGIN SELECT RAISE(ABORT, 'Quyết toán phải thuộc hợp đồng hiệu lực, đúng tiền cọc và ngày trong thời hạn'); END;
+
+    CREATE TABLE lich_su_du_lieu (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        bang            TEXT    NOT NULL,
+        ban_ghi_id      INTEGER,
+        thao_tac        TEXT    NOT NULL CHECK (thao_tac IN ('Them', 'Sua', 'Xoa')),
+        du_lieu_truoc   TEXT    CHECK (du_lieu_truoc IS NULL OR json_valid(du_lieu_truoc)),
+        du_lieu_sau     TEXT    CHECK (du_lieu_sau IS NULL OR json_valid(du_lieu_sau)),
+        tai_khoan_id    INTEGER REFERENCES tai_khoan(id),
+        ma_yeu_cau      TEXT,
+        thoi_diem       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'))
+    );
+    CREATE INDEX ix_lich_su_du_lieu_ban_ghi ON lich_su_du_lieu(bang, ban_ghi_id);
+    CREATE INDEX ix_lich_su_du_lieu_yeu_cau ON lich_su_du_lieu(ma_yeu_cau);
+    CREATE TRIGGER trg_lich_su_du_lieu_khong_sua BEFORE UPDATE ON lich_su_du_lieu BEGIN SELECT RAISE(ABORT, 'Lịch sử dữ liệu không được sửa'); END;
+    CREATE TRIGGER trg_lich_su_du_lieu_khong_xoa BEFORE DELETE ON lich_su_du_lieu BEGIN SELECT RAISE(ABORT, 'Lịch sử dữ liệu không được xóa'); END;
+    ALTER TABLE nhat_ky_thao_tac ADD COLUMN ma_yeu_cau TEXT;
+    CREATE INDEX ix_nhat_ky_yeu_cau ON nhat_ky_thao_tac(ma_yeu_cau)""")
+
+
+def m007_khach_tra_loi_sau_xem(conn):
+    """v7 – sau buổi xem, quản lý đánh dấu “Đã xem” → khách tự trả lời đồng ý thuê / không thuê.
+
+    Thêm trạng thái 'DaXem' cho yeu_cau_thue, thời điểm đã xem và cờ kết quả do khách tự chọn.
+    """
+    cu = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='yeu_cau_thue'").fetchone()[0]
+    moi = cu.replace("'DaHenLich', 'DongYThue'", "'DaHenLich', 'DaXem', 'DongYThue'", 1)
+    assert moi != cu, "Không tìm thấy danh sách trạng thái yeu_cau_thue"
+    moi = re.sub(r'^CREATE TABLE (IF NOT EXISTS )?"?yeu_cau_thue"?', "CREATE TABLE yeu_cau_thue__moi", moi)
+    moi = moi.rstrip().rstrip(")") + """,
+        thoi_diem_da_xem TEXT,
+        khach_tu_tra_loi INTEGER NOT NULL DEFAULT 0 CHECK (khach_tu_tra_loi IN (0, 1)))"""
+    cot = [r[1] for r in conn.execute("PRAGMA table_info(yeu_cau_thue)")]
+    _dung_lai_giu_rang_buoc(conn, "yeu_cau_thue", moi, cot)
+
+
+def m008_dat_coc_truoc_ho_so(conn):
+    """Khách đồng ý điều kiện thuê → chờ đặt cọc (QR) → quản lý xác nhận đã nhận cọc → mới gửi link hồ sơ.
+    Chính sách mới: cọc 1 tháng cho mọi phòng (hợp đồng đã lập giữ nguyên)."""
+    cu = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='yeu_cau_thue'").fetchone()[0]
+    moi = cu.replace("'DaXem', 'DongYThue'", "'DaXem', 'ChoCoc', 'DongYThue'", 1)
+    assert moi != cu
+    moi = re.sub(r'^CREATE TABLE (IF NOT EXISTS )?"?yeu_cau_thue"?', "CREATE TABLE yeu_cau_thue__moi", moi)
+    moi = moi.rstrip()[:-1] + """,
+        thoi_diem_dong_y_dieu_kien TEXT,
+        tien_coc_dat    INTEGER CHECK (tien_coc_dat IS NULL OR tien_coc_dat > 0),
+        noi_dung_ck_coc TEXT,
+        trang_thai_coc  TEXT CHECK (trang_thai_coc IS NULL OR trang_thai_coc IN ('ChoChuyen', 'DaBaoChuyen', 'DaNhan')),
+        thoi_diem_bao_coc TEXT,
+        thoi_diem_nhan_coc TEXT,
+        nguoi_nhan_coc  INTEGER REFERENCES tai_khoan(id),
+        ma_gd_coc       TEXT)"""
+    cot = [r[1] for r in conn.execute("PRAGMA table_info(yeu_cau_thue)")]
+    _dung_lai_giu_rang_buoc(conn, "yeu_cau_thue", moi, cot)
+    conn.execute("UPDATE loai_phong SET so_thang_coc=1")
+    conn.execute("UPDATE can_ho SET so_thang_coc=1")
+
+
+MIGRATIONS = [(1, m001_cho_thue), (2, m002_tai_chinh), (3, m003_ho_so_pdf_qr), (4, m004_gui_email),
+              (5, m005_vai_tro_nhat_ky), (6, m006_tra_phong_lich_su), (7, m007_khach_tra_loi_sau_xem),
+              (8, m008_dat_coc_truoc_ho_so)]
 
 
 def migrate(conn: sqlite3.Connection) -> list:

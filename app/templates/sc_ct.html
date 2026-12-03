@@ -15,6 +15,9 @@
   {% endif %}
 </div>
 
+{% if g.tk.vai_tro == 'KhachThue' and not con_hd and yc.trang_thai not in ('HoanThanh', 'TuChoi', 'DaHuy') %}
+<div class="thong-bao tin khong-in">Hợp đồng của bạn tại căn {{ yc.ma_can_ho }} đã kết thúc. Bạn vẫn xem được yêu cầu này nhưng không cập nhật được nữa – người quản lý sẽ đóng yêu cầu.</div>
+{% endif %}
 {% if buoc %}
 <div class="the khong-in">
   <h2>Cập nhật xử lý</h2>
@@ -29,6 +32,10 @@
         <div><label for="ben_chiu">Bên chịu chi phí</label><select id="ben_chiu" name="ben_chiu"><option value="">—</option>{% for k, v in BEN_CHIU.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
       </div>
       <button class="chinh">Đã sửa xong → Chờ xác nhận</button>
+    {% elif g.tk.vai_tro == 'QuanLy' and (yc.trang_thai, moi) == ('ChoXacNhan', 'HoanThanh') %}
+      <label>Khách đã trả phòng – lý do đóng thay khách</label>
+      <input name="noi_dung" required value="Khách đã kết thúc hợp đồng, không còn xác nhận được">
+      <button class="chinh">Đóng yêu cầu (thay khách)</button>
     {% elif moi in ('TuChoi', 'DaHuy') or (yc.trang_thai, moi) == ('ChoXacNhan', 'DangXuLy') %}
       <label>{{ 'Nội dung phản hồi chưa đạt' if moi == 'DangXuLy' else 'Lý do ' ~ TRANG_THAI[moi]|lower }}</label>
       <input name="noi_dung" required>

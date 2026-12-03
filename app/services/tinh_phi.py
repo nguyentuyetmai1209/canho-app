@@ -19,7 +19,7 @@ def _chi_so(gia_tri, ten: str) -> Decimal:
     if isinstance(gia_tri, bool) or gia_tri is None:
         raise LoiTinhPhi(f"{ten} phải là số không âm")
     s = str(gia_tri).strip()
-    if not re.fullmatch(r"\d+(?:\.\d+)?", s):
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", s):
         raise LoiTinhPhi(f"{ten} phải là số không âm; không dùng dấu phân cách hàng nghìn")
     try:
         result = Decimal(s)
@@ -35,7 +35,7 @@ def _tien(gia_tri, ten: str, *, duong: bool = False) -> Decimal:
     if isinstance(gia_tri, bool) or gia_tri is None:
         raise LoiTinhPhi(f"{ten} phải là số nguyên VNĐ")
     s = str(gia_tri).strip()
-    if not re.fullmatch(r"\d+", s):
+    if not re.fullmatch(r"[0-9]+", s):
         raise LoiTinhPhi(f"{ten} phải là số nguyên VNĐ không âm")
     result = Decimal(s)
     if (duong and result == 0) or result > 999_999_999_999:

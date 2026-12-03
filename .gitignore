@@ -9,3 +9,4 @@ htmlcov/
 reports/*.xml
 BTL_CNPM/
 .DS_Store
+coverage.xml

@@ -115,6 +115,11 @@ def ghi_nhan_giao_dich(conn: sqlite3.Connection, tk, hoa_don_id: int, ma_giao_di
         if cu is not None:
             if cu["hoa_don_id"] != hoa_don_id:
                 raise LoiNghiepVu(f"Mã giao dịch {ma} đã được ghi nhận cho hóa đơn khác", "QD-09")
+            if cu["so_tien"] != so or cu["ngay_thanh_toan"] != d.isoformat():
+                # BUG-06: cùng mã nhưng khác số tiền/ngày → dữ liệu sao kê không khớp, không coi là gửi lặp
+                raise LoiNghiepVu(f"Mã giao dịch {ma} đã ghi nhận cho hóa đơn này với số tiền {cu['so_tien']:,} đ ngày "
+                                  f"{date.fromisoformat(cu['ngay_thanh_toan']):%d/%m/%Y}, khác dữ liệu vừa nhập "
+                                  f"({so:,} đ, {d:%d/%m/%Y}). Kiểm tra lại sao kê – không ghi thêm.".replace(",", "."), "QD-09")
             th = tong_hop(conn, hoa_don_id)
             conn.execute("COMMIT")
             return {**th, "da_ghi_truoc": True}

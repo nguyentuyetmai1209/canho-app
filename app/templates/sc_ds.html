@@ -1,27 +1,51 @@
 {% extends "base.html" %}
+{% from "_macro.html" import trong_rong with context %}
 {% block title %}Yêu cầu sửa chữa{% endblock %}
 {% block content %}
-<h1>Yêu cầu sửa chữa</h1>
-<form method="get" class="dong the khong-in">
-  <div class="hang">
-    <div><label for="trang_thai">Trạng thái</label><select id="trang_thai" name="trang_thai"><option value="">Tất cả</option>
-      {% for k, v in TRANG_THAI.items() %}<option value="{{ k }}" {{ 'selected' if loc.get('trang_thai') == k }}>{{ v }}</option>{% endfor %}</select></div>
-    <div><label for="uu_tien">Ưu tiên</label><select id="uu_tien" name="uu_tien"><option value="">Tất cả</option>
-      {% for k, v in UU_TIEN.items() %}<option value="{{ k }}" {{ 'selected' if loc.get('uu_tien') == k }}>{{ v }}</option>{% endfor %}</select></div>
-    {% if g.tk.vai_tro == 'QuanLy' %}
-    <div><label for="can_ho">Căn hộ</label><select id="can_ho" name="can_ho"><option value="">Tất cả</option>
-      {% for c in can_ho %}<option value="{{ c.id }}" {{ 'selected' if loc.get('can_ho')|int == c.id }}>{{ c.ma_can_ho }}</option>{% endfor %}</select></div>
-    {% endif %}
-    <div><button class="chinh">Lọc</button></div>
-  </div>
-</form>
-{% if can_ho %}
-<a class="nut khong-in" href="{{ url_for('repair.tao_moi') }}">
-  {{ 'Ghi nhận yêu cầu thay khách' if g.tk.vai_tro == 'QuanLy' else 'Gửi yêu cầu mới' }}
-</a>
-{% elif g.tk.vai_tro == 'KhachThue' %}
-<p>Bạn không có hợp đồng thuê đang hiệu lực nên không thể gửi yêu cầu sửa chữa mới.</p>
+{% set ql = g.tk.vai_tro == 'QuanLy' %}
+<div class="tieu-de-trang"><div><h1>Yêu cầu sửa chữa</h1>
+  <div class="phu-de">{{ ds|length }} yêu cầu{% if ql %} · bấm thẻ để tiếp nhận, giao việc, cập nhật tiến độ{% endif %}</div></div>
+  {% if can_ho %}<a class="nut khong-in" href="{{ url_for('repair.tao_moi') }}">{{ 'Ghi nhận yêu cầu thay khách' if ql else 'Gửi yêu cầu mới' }}</a>{% endif %}
+</div>
+{% if ql %}
+<div class="tab-xem khong-in" role="tablist">
+  <a role="tab" href="{{ url_for('repair.danh_sach', **dict(loc, xem='bang')) }}" class="{{ 'dang-chon' if xem == 'bang' }}" aria-selected="{{ 'true' if xem == 'bang' else 'false' }}">Bảng tiến độ</a>
+  <a role="tab" href="{{ url_for('repair.danh_sach', **dict(loc, xem='ds')) }}" class="{{ 'dang-chon' if xem == 'ds' }}" aria-selected="{{ 'true' if xem == 'ds' else 'false' }}">Danh sách</a>
+</div>
 {% endif %}
+<form method="get" class="loc khong-in">
+  <input type="hidden" name="xem" value="{{ xem }}">
+  <div><label for="q">Tìm kiếm</label><input id="q" name="q" type="search" value="{{ loc.get('q', '') }}" placeholder="Mã, tiêu đề, căn, khách, người sửa"></div>
+  {% if xem != 'bang' %}<div><label for="trang_thai">Trạng thái</label><select id="trang_thai" name="trang_thai"><option value="">Tất cả</option>
+    {% for k, v in TRANG_THAI.items() %}<option value="{{ k }}" {{ 'selected' if loc.get('trang_thai') == k }}>{{ v }}</option>{% endfor %}</select></div>{% endif %}
+  <div><label for="uu_tien">Ưu tiên</label><select id="uu_tien" name="uu_tien"><option value="">Tất cả</option>
+    {% for k, v in UU_TIEN.items() %}<option value="{{ k }}" {{ 'selected' if loc.get('uu_tien') == k }}>{{ v }}</option>{% endfor %}</select></div>
+  {% if ql %}<div><label for="can_ho">Căn hộ</label><select id="can_ho" name="can_ho"><option value="">Tất cả</option>
+    {% for c in can_ho %}<option value="{{ c.id }}" {{ 'selected' if loc.get('can_ho')|int == c.id }}>{{ c.ma_can_ho }}</option>{% endfor %}</select></div>{% endif %}
+  <button class="chinh">Lọc</button>
+</form>
+{% if not can_ho and not ql %}<p>Bạn không có hợp đồng thuê đang hiệu lực nên không thể gửi yêu cầu sửa chữa mới.</p>{% endif %}
+
+{% if xem == 'bang' %}
+<div class="kanban">
+  {% for ten, the in cot %}
+  <section class="kb-cot" aria-label="{{ ten }}">
+    <div class="kb-dau"><h2>{{ ten }}</h2><span class="dem">{{ the|length }}</span></div>
+    {% for y in the %}
+    <a class="kb-the" href="{{ url_for('repair.chi_tiet', yc_id=y.id) }}">
+      <div class="kb-ma"><span>{{ y.ma_yeu_cau }}</span>{% if y.muc_uu_tien == 'Gap' %}<span class="nhan xau">● Gấp</span>{% else %}<span class="nhan tin">● Thường</span>{% endif %}</div>
+      <strong>{{ y.tieu_de }}</strong>
+      <div class="nho">Căn {{ y.ma_can_ho }} · {{ y.ngay_gui|ngay(false) }}</div>
+      {% if y.trang_thai not in ('ChoTiepNhan',) %}<div class="nho"><span class="nhan {{ TONE.get(y.trang_thai) }}">{{ TRANG_THAI[y.trang_thai] }}</span></div>{% endif %}
+      <div class="kb-chan"><span class="anh-dai-dien" aria-hidden="true">{{ (y.ho_ten or '?')[:1] }}</span><span class="nho">{{ y.ho_ten }}</span>
+        {% if y.nguoi_thuc_hien_sua %}<span class="nho kb-sua" title="Người sửa">⚒ {{ y.nguoi_thuc_hien_sua }}</span>{% endif %}</div>
+    </a>
+    {% else %}<p class="nho kb-rong">Không có yêu cầu.</p>{% endfor %}
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+{% if ds %}
 <div class="cuon" style="margin-top:12px">
 <table class="the-bang">
   <thead><tr><th>Mã</th><th>Căn hộ</th><th>Tiêu đề</th><th>Ưu tiên</th><th>Nguồn</th><th>Ngày gửi</th><th>Trạng thái</th></tr></thead>
@@ -31,8 +55,10 @@
       <td data-nhan="Tiêu đề">{{ y.tieu_de }}</td><td data-nhan="Ưu tiên"><span class="nhan {{ TONE.get(y.muc_uu_tien) }}">{{ UU_TIEN[y.muc_uu_tien] }}</span></td>
       <td data-nhan="Nguồn">{{ NGUON[y.nguon_tiep_nhan] }}</td><td data-nhan="Ngày gửi">{{ y.ngay_gui|ngay(false) }}</td>
       <td data-nhan="Trạng thái"><span class="nhan {{ TONE.get(y.trang_thai) }}">{{ TRANG_THAI[y.trang_thai] }}</span></td></tr>
-  {% else %}<tr><td colspan="7">Không có yêu cầu phù hợp</td></tr>{% endfor %}
+  {% endfor %}
   </tbody>
 </table>
 </div>
+{% else %}<div class="the">{{ trong_rong('⚒', 'Không có yêu cầu phù hợp.') }}</div>{% endif %}
+{% endif %}
 {% endblock %}

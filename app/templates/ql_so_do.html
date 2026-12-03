@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "_macro.html" import trong_rong with context %}
+{% block title %}Sơ đồ căn hộ{% endblock %}
+{% block content %}
+<div class="tieu-de-trang"><div><h1>Sơ đồ căn hộ</h1>
+  <div class="phu-de">Phòng theo tòa và tầng, màu theo trạng thái. Bấm vào phòng để xem khách thuê, hợp đồng, công nợ và sửa chữa.</div></div></div>
+{% if not sd.cac_toa %}{{ trong_rong('▦', 'Tài khoản chưa được giao tòa nào.') }}{% else %}
+<nav class="tab-xem" aria-label="Chọn tòa">{% for t in sd.cac_toa %}
+  <a href="{{ url_for('quan_ly.so_do_can_ho', toa=t.ma) }}" class="{{ 'dang-chon' if t.ma == sd.toa }}" {% if t.ma == sd.toa %}aria-current="page"{% endif %}>{{ t.ten }}</a>{% endfor %}</nav>
+
+<div class="sd-tom-tat">
+  <button type="button" class="sd-loc dang-chon" data-loc="">Tất cả <strong>{{ sd.tong }}</strong></button>
+  {% for k in ('Trong', 'DangThue', 'DangGiu', 'DangSuaChua') %}
+  <button type="button" class="sd-loc" data-loc="{{ k }}"><span class="sd-o-mau {{ k }}" aria-hidden="true"></span>{{ TRANG_THAI_CAN[k] }} <strong>{{ sd.dem[k] }}</strong></button>{% endfor %}
+  <button type="button" class="sd-loc" data-loc="qua-han"><span aria-hidden="true">₫!</span> Nợ quá hạn <strong>{{ sd.qua_han }}</strong></button>
+  <button type="button" class="sd-loc" data-loc="sua-chua"><span aria-hidden="true">⚒</span> Đang sửa chữa <strong>{{ sd.sc_mo }}</strong></button>
+  <label class="sd-tim"><span class="an-di">Tìm phòng hoặc khách</span><input type="search" id="sd-tim" placeholder="Tìm mã phòng / tên khách"></label>
+</div>
+
+<div class="sd-bo-cuc">
+  <div class="the sd-ban-do" id="sd-ban-do">
+    {% for tang, ds in sd.tang %}
+    <div class="sd-tang"><div class="sd-ten-tang">Tầng {{ tang }}</div>
+      <div class="sd-phong-ds">{% for p in ds %}
+        <a class="sd-phong {{ p.trang_thai }}" href="{{ url_for('quan_ly.so_do_phong', can_ho_id=p.id) }}" data-id="{{ p.id }}"
+           data-tt="{{ p.trang_thai }}" data-qh="{{ 1 if p.qua_han }}" data-sc="{{ 1 if p.sc_mo }}"
+           data-tim="{{ (p.ma_can_ho ~ ' ' ~ (p.ho_ten or ''))|lower }}"
+           title="{{ p.ma_can_ho }} · {{ TRANG_THAI_CAN[p.trang_thai] }}{% if p.ho_ten %} · {{ p.ho_ten }}{% endif %}{% if p.cong_no %} · nợ {{ p.cong_no|vnd }}{% endif %}"
+           aria-label="Phòng {{ p.ma_can_ho }}, {{ TRANG_THAI_CAN[p.trang_thai] }}{% if p.ho_ten %}, khách {{ p.ho_ten }}{% endif %}{% if p.qua_han %}, có nợ quá hạn{% endif %}{% if p.sc_mo %}, {{ p.sc_mo }} yêu cầu sửa chữa đang mở{% endif %}">
+          <span class="sd-so">{{ p.so_can_ho }}</span>
+          <span class="sd-co">{% if p.qua_han %}<span class="sd-co-no" aria-hidden="true">₫!</span>{% endif %}{% if p.sc_mo %}<span aria-hidden="true">⚒</span>{% endif %}</span>
+        </a>{% endfor %}</div>
+    </div>{% endfor %}
+  </div>
+  <aside class="the sd-chi-tiet" id="sd-chi-tiet" aria-live="polite">
+    <p class="nho">Chọn một phòng trên sơ đồ để xem chi tiết.</p>
+  </aside>
+</div>
+{% endif %}
+<script>
+(function () {
+  var map = document.getElementById('sd-ban-do'), pane = document.getElementById('sd-chi-tiet');
+  if (!map) return;
+  var loc = '', tim = document.getElementById('sd-tim');
+  function apDung() {
+    var q = (tim.value || '').trim().toLowerCase();
+    map.querySelectorAll('.sd-phong').forEach(function (a) {
+      var ok = (!loc || a.dataset.tt === loc || (loc === 'qua-han' && a.dataset.qh) || (loc === 'sua-chua' && a.dataset.sc))
+               && (!q || a.dataset.tim.indexOf(q) >= 0);
+      a.classList.toggle('mo', !ok);
+    });
+  }
+  document.querySelectorAll('.sd-loc').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.sd-loc').forEach(function (x) { x.classList.remove('dang-chon'); });
+      b.classList.add('dang-chon'); loc = b.dataset.loc; apDung();
+    });
+  });
+  tim.addEventListener('input', apDung);
+  map.addEventListener('click', function (e) {
+    var a = e.target.closest('.sd-phong');
+    if (!a || e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    map.querySelectorAll('.sd-phong.chon').forEach(function (x) { x.classList.remove('chon'); });
+    a.classList.add('chon');
+    pane.innerHTML = '<p class="nho">Đang tải…</p>';
+    fetch(a.href + '?manh=1', {credentials: 'same-origin'}).then(function (r) {
+      if (!r.ok) throw new Error(r.status); return r.text();
+    }).then(function (h) { pane.innerHTML = h; if (window.innerWidth < 900) pane.scrollIntoView({behavior: 'smooth'}); })
+      .catch(function () { pane.innerHTML = '<div class="thong-bao loi">Không tải được chi tiết phòng. <a href="' + a.href + '">Mở trang riêng</a></div>'; });
+  });
+})();
+</script>
+{% endblock %}

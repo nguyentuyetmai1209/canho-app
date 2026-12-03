@@ -30,8 +30,39 @@ def danh_sach():
         ds = [h for h in ds if h["cong_no"] > 0 and h["hien_thi"] != "Nhap"]
     elif loc:
         ds = [h for h in ds if h["hien_thi"] == loc]
-    return render_template("hoa_don_ds.html", hoa_don=ds, loc=loc, ky=ky, ky_co=ky_co,
+    # Khoảng kỳ Từ – Đến (YYYY-MM, ô chọn tháng)
+    tu, den = request.args.get("tu", ""), request.args.get("den", "")
+    ky_iso = lambda k: f"{k[3:]}-{k[:2]}"
+    if tu:
+        ds = [h for h in ds if ky_iso(h["ky"]) >= tu]
+    if den:
+        ds = [h for h in ds if ky_iso(h["ky"]) <= den]
+    if request.args.get("xuat") == "csv":
+        return _xuat_csv(ds)
+    phat_hanh = [h for h in ds if h["hien_thi"] != "Nhap"]          # hóa đơn nháp không tính vào tổng
+    tong = {"phat_hanh": sum(h["tong_tien"] for h in phat_hanh), "da_thu": sum(h["thuc_thu"] for h in phat_hanh),
+            "con_no": sum(h["cong_no"] for h in phat_hanh), "so_hd": len(ds),
+            "qua_han": sum(1 for h in phat_hanh if h["hien_thi"] == "QuaHan")}
+    nhom = {}
+    for h in ds:
+        nhom.setdefault(h["ky"][3:], []).append(h)
+    return render_template("hoa_don_ds.html", hoa_don=ds, loc=loc, ky=ky, ky_co=ky_co, tu=tu, den=den, tong=tong,
+                           nhom=sorted(nhom.items(), reverse=True),
                            cho_ck=finance.ds_bao_chuyen_khoan(conn, g.tk, chi_cho=True))
+
+
+def _xuat_csv(ds):
+    import csv
+    import io
+    from .. import TRANG_THAI_HIEN_THI
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["Mã hóa đơn", "Kỳ", "Căn hộ", "Khách thuê", "Hợp đồng", "Hạn thanh toán", "Tổng tiền", "Đã trả", "Còn phải trả", "Trạng thái"])
+    for h in ds:
+        w.writerow([h["ma_hoa_don"], h["ky"], h["ma_can_ho"], h["ho_ten"], h["ma_hop_dong"], h["han_thanh_toan"],
+                    h["tong_tien"], h["thuc_thu"], h["cong_no"], TRANG_THAI_HIEN_THI.get(h["hien_thi"], h["hien_thi"])])
+    return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="hoa-don-{date.today().isoformat()}.csv"'})
 
 
 @bp.route("/<int:hd_id>/bao-chuyen-khoan", methods=("POST",))

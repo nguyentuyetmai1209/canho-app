@@ -1,8 +1,10 @@
 """Trang công khai cho khách chưa thuê: xem căn trống, hẹn xem, tra cứu, điền Bên B, xem/in hợp đồng."""
+import base64
 from flask import Blueprint, Response, abort, current_app, flash, redirect, render_template, request, url_for
 
+from .. import lien_ket
 from ..db import get_db
-from ..services import LoiNghiepVu, LoiNhapLieu, cho_thue, ho_so_thue, thong_bao
+from ..services import LoiNghiepVu, LoiNhapLieu, chinh_sach, cho_thue, ho_so_thue, thanh_toan_qr, thong_bao, tu_van
 from ..services.hop_dong_pdf import PHIEN_BAN_DIEU_KHOAN, dieu_khoan, doc_pdf
 
 bp = Blueprint("cong_khai", __name__)
@@ -28,6 +30,20 @@ def can_trong():
     return trang_can_trong()
 
 
+@bp.route("/tu-van")
+def tu_van_chon_phong():
+    """Tư vấn chọn phòng theo ngân sách, diện tích, khu vực, nhu cầu + câu hỏi thường gặp (không cần đăng nhập)."""
+    a, kq, loi, yc = request.args, None, "", {}
+    try:
+        yc = tu_van.doc_yeu_cau(a)
+        if a.get("ngan_sach") or a.get("tim"):
+            kq = tu_van.goi_y(get_db(), yc)
+    except tu_van.LoiTuVan as e:
+        loi = str(e)
+    return render_template("ck_tu_van.html", kq=kq, loi=loi, yc=yc, a=a, KHU_VUC=tu_van.KHU_VUC, NHU_CAU=tu_van.NHU_CAU,
+                           TANG=tu_van.TANG, FAQ=tu_van.FAQ)
+
+
 @bp.route("/can-ho/<int:can_ho_id>/hen-xem", methods=("GET", "POST"))
 def hen_xem(can_ho_id):
     conn = get_db()
@@ -41,8 +57,9 @@ def hen_xem(can_ho_id):
     if request.method == "POST":
         try:
             ma = cho_thue.tao_yeu_cau_xem(conn, can_ho_id, f.get("ho_ten"), f.get("so_dien_thoai"), f.get("thoi_gian"), f.get("ghi_chu"),
-                                          email=f.get("email", ""))
-            flash("Đã gửi yêu cầu xem căn. Hãy lưu lại mã tra cứu bên dưới để theo dõi.", "ok")
+                                          email=f.get("email", ""),
+                                          duong_dan_tra_cuu=lambda m: lien_ket.ngoai("cong_khai.trang_thai", ma=m))
+            flash("Đã gửi yêu cầu xem căn. Mã tra cứu bên dưới cũng đã được gửi vào email của bạn.", "ok")
             return redirect(url_for("cong_khai.trang_thai", ma=ma))
         except LoiNhapLieu as e:
             loi = e.loi
@@ -78,8 +95,59 @@ def trang_thai(ma):
         return render_template("ck_tra_cuu.html", ma=ma), 404
     conn = get_db()
     hs = conn.execute("SELECT * FROM ho_so_thue WHERE yeu_cau_thue_id=?", (yc["id"],)).fetchone()
+    qr = None
+    if yc["trang_thai"] == "ChoCoc" and yc["tien_coc_dat"]:
+        nh = thanh_toan_qr.cau_hinh(current_app.config)
+        payload = (f"QR DEMO - KHONG CHUYEN KHOAN | Coc {yc['tien_coc_dat']} VND | {yc['noi_dung_ck_coc']}" if nh["demo"]
+                   else thanh_toan_qr.payload_vietqr(nh["bin"], nh["so_tai_khoan"], yc["tien_coc_dat"], yc["noi_dung_ck_coc"]))
+        qr = {**nh, "anh": "data:image/svg+xml;base64," + base64.b64encode(thanh_toan_qr.svg_qr(payload).encode()).decode()}
     return render_template("ck_trang_thai.html", yc=yc, ho_so=hs, ds_thong_bao=thong_bao.cua_yeu_cau(conn, yc["id"]),
-                           link_maps=thong_bao.link_maps(yc["dia_chi_toa"]))
+                           link_maps=thong_bao.link_maps(yc["dia_chi_toa"]), qr=qr,
+                           dieu_kien=chinh_sach.dieu_kien_thue(yc["gia_niem_yet"]))
+
+
+@bp.route("/tra-cuu/<ma>/trang-thai.json")
+def trang_thai_json(ma):
+    """Trang chờ cọc hỏi định kỳ: ngân hàng báo có tiền → trang tự chuyển sang bước điền hồ sơ."""
+    yc = cho_thue.tra_cuu(get_db(), ma)
+    if yc is None:
+        abort(404)
+    return {"trang_thai": yc["trang_thai"], "trang_thai_coc": yc["trang_thai_coc"]}
+
+
+@bp.route("/tra-cuu/<ma>/tra-loi", methods=("POST",))
+def tra_loi_sau_xem(ma):
+    """Khách trả lời sau buổi xem: đồng ý thuê (mở hồ sơ, gửi link) hoặc không thuê."""
+    yc = _lay(ma)
+    if yc is None:
+        return render_template("ck_tra_cuu.html", ma=ma), 404
+    dong_y = request.form.get("tra_loi") == "dong_y"
+    try:
+        ho_so_thue.khach_tra_loi(get_db(), yc["ma_tra_cuu"], dong_y, request.form.get("ly_do", ""),
+                                 dong_y_dieu_kien=request.form.get("dong_y_dieu_kien") == "1",
+                                 duong_dan_tra_cuu=lambda m: lien_ket.ngoai("cong_khai.trang_thai", ma=m),
+                                 ngan_hang=thanh_toan_qr.cau_hinh(current_app.config))
+        flash("Cảm ơn bạn đã đồng ý thuê! Quét mã QR bên dưới để chuyển tiền cọc giữ phòng." if dong_y
+              else "Đã ghi nhận bạn không thuê phòng này. Cảm ơn bạn đã quan tâm.", "ok")
+    except LoiNhapLieu as e:
+        flash(next(iter(e.loi.values())), "loi")
+    except LoiNghiepVu as e:
+        flash(e.thong_diep, "loi")
+    return redirect(url_for("cong_khai.trang_thai", ma=yc["ma_tra_cuu"]))
+
+
+@bp.route("/tra-cuu/<ma>/bao-chuyen-coc", methods=("POST",))
+def bao_chuyen_coc(ma):
+    """Khách báo đã chuyển khoản tiền cọc – quản lý đối soát rồi xác nhận."""
+    yc = _lay(ma)
+    if yc is None:
+        return render_template("ck_tra_cuu.html", ma=ma), 404
+    try:
+        ho_so_thue.khach_bao_chuyen_coc(get_db(), yc["ma_tra_cuu"])
+        flash("Đã báo chuyển khoản. Khi quản lý đối soát và ghi nhận tiền cọc, bạn sẽ nhận email mời điền thông tin làm hợp đồng.", "ok")
+    except LoiNghiepVu as e:
+        flash(e.thong_diep, "loi")
+    return redirect(url_for("cong_khai.trang_thai", ma=yc["ma_tra_cuu"]))
 
 
 @bp.route("/tra-cuu/<ma>/ben-b", methods=("GET", "POST"))
@@ -116,7 +184,10 @@ def hop_dong(ma):
 
 # ----------------------------------------------------------------- Hồ sơ thuê (mã truy cập riêng)
 def _ho_so(ma):
-    hs = ho_so_thue.lay_ho_so(get_db(), ma)
+    try:
+        hs = ho_so_thue.lay_ho_so(get_db(), ma)
+    except ho_so_thue.LinkHetHieuLuc as e:             # BUG-04: link hết hạn/thu hồi → 410, không lộ dữ liệu hồ sơ
+        abort(410, str(e))
     if hs is None:
         abort(404)
     return hs

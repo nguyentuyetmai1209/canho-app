@@ -4,14 +4,20 @@ from datetime import date
 
 from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
 
+from .. import lien_ket
 from ..db import get_db
 from ..services import LoiNghiepVu, LoiNhapLieu, bao_cao, cho_thue, dien_nuoc, finance
 from ..services import dien_nuoc_hoa_don as dnhd
-from ..services import ho_so, ho_so_thue, hoa_don_thang, thong_bao
-from ..services.phan_quyen import ds_toa, sql_toa, yeu_cau_quan_ly
+from ..services import KhongCoQuyen, email_gui, ho_so, ho_so_thue, hoa_don_thang, so_do, thanh_toan_qr, thong_bao, tra_phong
+from ..services.phan_quyen import ds_toa, la_nhan_vien, sql_toa, yeu_cau_quan_ly
 from .auth import can_dang_nhap
 
 bp = Blueprint("quan_ly", __name__, url_prefix="/quan-ly")
+
+
+# Nhân viên (Staff) chỉ dùng được các chức năng vận hành tài chính – điện nước – thông báo trong blueprint này
+NHAN_VIEN_DUOC = {"thong_bao_ds", "gui_lai_thong_bao", "dien_nuoc_ds", "ghi_chi_so", "lap_hoa_don", "xu_ly_chuyen_khoan",
+                  "hoa_don_thang_form", "phat_hanh_hoa_don", "xoa_hoa_don_nhap", "dashboard", "so_do_can_ho", "so_do_phong"}
 
 
 def chi_quan_ly(view):
@@ -19,8 +25,26 @@ def chi_quan_ly(view):
     @functools.wraps(view)
     def wrapped(*args, **kwargs):
         yeu_cau_quan_ly(g.tk)              # khách thuê → 403
+        if la_nhan_vien(g.tk) and view.__name__ not in NHAN_VIEN_DUOC:
+            raise KhongCoQuyen("Chức năng dành cho quản lý tòa – tài khoản nhân viên chỉ xử lý điện nước, hóa đơn, thanh toán, sửa chữa")
         return view(*args, **kwargs)
     return wrapped
+
+
+# ---------------------------------------------------------------- Sơ đồ căn hộ trực quan
+@bp.route("/so-do")
+@chi_quan_ly
+def so_do_can_ho():
+    return render_template("ql_so_do.html", sd=so_do.so_do(get_db(), g.tk, request.args.get("toa", "")))
+
+
+@bp.route("/so-do/can/<int:can_ho_id>")
+@chi_quan_ly
+def so_do_phong(can_ho_id):
+    ct = so_do.chi_tiet_phong(get_db(), g.tk, can_ho_id)
+    if request.args.get("manh") == "1":                    # đoạn HTML cho bảng bên cạnh sơ đồ (fetch)
+        return render_template("_so_do_phong.html", ct=ct)
+    return render_template("ql_so_do_phong.html", ct=ct)
 
 
 # ---------------------------------------------------------------- Yêu cầu thuê căn
@@ -38,7 +62,30 @@ def chi_tiet_yeu_cau(yc_id):
     yc = cho_thue.lay_yeu_cau(conn, g.tk, yc_id)
     hs = conn.execute("SELECT * FROM ho_so_thue WHERE yeu_cau_thue_id=?", (yc_id,)).fetchone()
     return render_template("ql_yeu_cau_ct.html", yc=yc, loi={}, ho_so=hs, ds_thong_bao=thong_bao.cua_yeu_cau(conn, yc_id),
+                           link_tt=ho_so_thue.tinh_trang_link(hs) if hs else None, link_han=ho_so_thue.han_link(hs) if hs else None,
                            link_maps=thong_bao.link_maps(yc["can_ho"]["dia_chi_toa"]))
+
+
+@bp.route("/yeu-cau-thue/<int:yc_id>/ho-so/thu-hoi", methods=("POST",))
+@chi_quan_ly
+def thu_hoi_link_ho_so(yc_id):
+    try:
+        ho_so_thue.thu_hoi_link(get_db(), g.tk, yc_id)
+        flash("Đã thu hồi link hồ sơ. Khách không mở được link cũ nữa.", "ok")
+    except LoiNghiepVu as e:
+        flash(e.thong_diep, "loi")
+    return redirect(url_for("quan_ly.chi_tiet_yeu_cau", yc_id=yc_id))
+
+
+@bp.route("/yeu-cau-thue/<int:yc_id>/ho-so/cap-lai", methods=("POST",))
+@chi_quan_ly
+def cap_lai_link_ho_so(yc_id):
+    try:
+        ho_so_thue.cap_lai_link(get_db(), g.tk, yc_id, duong_dan_ho_so=lambda ma: lien_ket.ngoai("cong_khai.ho_so", ma=ma))
+        flash(f"Đã cấp link hồ sơ mới (dùng {ho_so_thue.HAN_LINK_NGAY} ngày) và gửi thông báo cho khách. Link cũ hết hiệu lực.", "ok")
+    except LoiNghiepVu as e:
+        flash(e.thong_diep, "loi")
+    return redirect(url_for("quan_ly.chi_tiet_yeu_cau", yc_id=yc_id))
 
 
 @bp.route("/yeu-cau-thue/<int:yc_id>/ket-qua", methods=("POST",))
@@ -47,11 +94,27 @@ def ket_qua_xem(yc_id):
     kq = request.form.get("ket_qua", "")
     try:
         ho_so_thue.ghi_ket_qua_xem(get_db(), g.tk, yc_id, kq, request.form.get("ly_do", ""),
-                                   duong_dan_ho_so=lambda ma: url_for("cong_khai.ho_so", ma=ma, _external=True))
-        flash({"DongYThue": "Đã ghi nhận khách đồng ý thuê và mở hồ sơ. Link điền hồ sơ đã lưu trong thông báo gửi khách.",
+                                   duong_dan_ho_so=lambda ma: lien_ket.ngoai("cong_khai.ho_so", ma=ma),
+                                   duong_dan_tra_cuu=lambda ma: lien_ket.ngoai("cong_khai.trang_thai", ma=ma),
+                                   ngan_hang=thanh_toan_qr.cau_hinh(current_app.config))
+        flash({"DaXem": "Đã đánh dấu đã xem. Khách nhận thông báo (kèm điều kiện thuê) hỏi có đồng ý thuê không; đồng ý → khách thấy mã QR đặt cọc.",
+               "DongYThue": "Đã ghi nhận khách đồng ý thuê. Khách nhận hướng dẫn chuyển cọc; xác nhận đã nhận cọc để gửi link hồ sơ.",
                "KhongThue": "Đã ghi nhận khách không thuê.", "DaHuy": "Đã hủy lịch xem."}.get(kq, "Đã lưu."), "ok")
     except LoiNhapLieu as e:
         flash(next(iter(e.loi.values())), "loi")
+    except LoiNghiepVu as e:
+        flash(e.thong_diep, "loi")
+    return redirect(url_for("quan_ly.chi_tiet_yeu_cau", yc_id=yc_id))
+
+
+@bp.route("/yeu-cau-thue/<int:yc_id>/nhan-coc", methods=("POST",))
+@chi_quan_ly
+def nhan_coc(yc_id):
+    """Đối soát sao kê xong → xác nhận đã nhận tiền cọc: giữ phòng, mở hồ sơ, email mời khách điền thông tin hợp đồng."""
+    try:
+        ho_so_thue.xac_nhan_nhan_coc(get_db(), g.tk, yc_id, request.form.get("ma_gd", ""),
+                                     duong_dan_ho_so=lambda ma: lien_ket.ngoai("cong_khai.ho_so", ma=ma))
+        flash("Đã ghi nhận tiền cọc và giữ phòng. Khách nhận email mời điền thông tin làm hợp đồng.", "ok")
     except LoiNghiepVu as e:
         flash(e.thong_diep, "loi")
     return redirect(url_for("quan_ly.chi_tiet_yeu_cau", yc_id=yc_id))
@@ -64,13 +127,33 @@ def thong_bao_ds():
     return render_template("ql_thong_bao.html", ds=thong_bao.cua_quan_ly(get_db(), g.tk, loai), loai=loai)
 
 
+@bp.route("/thong-bao/<int:tb_id>/gui-lai", methods=("POST",))
+@chi_quan_ly
+def gui_lai_thong_bao(tb_id):
+    conn = get_db()
+    tb = thong_bao.lay_cua_quan_ly(conn, g.tk, tb_id)
+    if tb is None:
+        raise KhongCoQuyen("Thông báo không thuộc phạm vi tòa bạn quản lý.")
+    cfg = email_gui.cau_hinh(current_app.config)
+    if not cfg:
+        flash("Chưa cấu hình máy chủ email (MAIL_SERVER) nên chưa gửi được.", "loi")
+    elif not email_gui.gui_duoc(tb["dia_chi_nhan"]):
+        flash("Người nhận không có địa chỉ email hợp lệ (dữ liệu demo dùng tên miền example.com không gửi thật).", "loi")
+    else:
+        tt = email_gui.gui_thong_bao(conn, cfg, tb_id, lien_ket.goc_url())
+        flash(f"Đã gửi email tới {tb['dia_chi_nhan']}." if tt == "DaGuiEmail" else "Gửi email vẫn lỗi – xem lý do trong cột Trạng thái gửi.",
+              "ok" if tt == "DaGuiEmail" else "loi")
+    return redirect(url_for("quan_ly.thong_bao_ds", loai=request.form.get("loai", "")))
+
+
 @bp.route("/yeu-cau-thue/<int:yc_id>/hen-lich", methods=("POST",))
 @chi_quan_ly
 def hen_lich(yc_id):
     try:
-        cho_thue.hen_lich(get_db(), g.tk, yc_id, request.form.get("lich_hen", ""))
+        cho_thue.hen_lich(get_db(), g.tk, yc_id, request.form.get("lich_hen", ""),
+                          duong_dan_tra_cuu=lambda m: lien_ket.ngoai("cong_khai.trang_thai", ma=m))
         flash("Đã xác nhận lịch xem. Thông báo có mã phòng, thời gian, địa chỉ và link Google Maps đã được lưu để khách xem "
-              "trên trang tra cứu (chưa cấu hình email nên chưa gửi email).", "ok")
+              "trên trang tra cứu" + ("." if email_gui.cau_hinh(current_app.config) else " (chưa cấu hình email nên chưa gửi email)."), "ok")
     except LoiNghiepVu as e:
         flash(e.thong_diep if not isinstance(e, LoiNhapLieu) else next(iter(e.loi.values())), "loi")
     return redirect(url_for("quan_ly.chi_tiet_yeu_cau", yc_id=yc_id))
@@ -234,6 +317,7 @@ def chi_tiet_hop_dong(hd_id, loi=None, f=None):
     ket_thuc = conn.execute("""SELECT k.*, t.ten_dang_nhap FROM ket_thuc_hop_dong k JOIN tai_khoan t ON t.id=k.nguoi_xac_nhan
                                WHERE k.hop_dong_id=?""", (hd_id,)).fetchone()
     return render_template("ql_hop_dong_ct.html", hd=hd, yc=yc, hoa_don=hoa_don, loi=loi or {}, f=f or {},
+                           quyet_toan=tra_phong.xem_quyet_toan(conn, hd_id), TINH_TRANG_KT=tra_phong.TINH_TRANG,
                            lich_su=cho_thue.lich_su_hop_dong(conn, hd_id), ket_thuc=ket_thuc,
                            nguoi_ky=conn.execute("SELECT ten_dang_nhap, ho_ten FROM tai_khoan WHERE id=?", (hd["nguoi_xac_nhan_ky"],)).fetchone()
                            if hd.get("nguoi_xac_nhan_ky") else None,
@@ -251,7 +335,13 @@ def in_hop_dong(hd_id):
 @chi_quan_ly
 def xac_nhan_ky(hd_id):
     try:
-        kq = cho_thue.xac_nhan_da_ky(get_db(), g.tk, hd_id, request.form.get("ngay_ky", ""))
+        conn = get_db()
+        kq = cho_thue.xac_nhan_da_ky(conn, g.tk, hd_id, request.form.get("ngay_ky", ""))
+        if not kq["da_xac_nhan_truoc"]:
+            tb_id = ho_so_thue.thong_bao_tai_khoan(conn, hd_id, kq["ten_dang_nhap"], bool(kq["mat_khau_tam"]),
+                                                   lien_ket.ngoai("auth.dang_nhap"), nguoi_tao=g.tk["id"])
+            if tb_id and kq["mat_khau_tam"]:
+                g.setdefault("email_bo_sung", {})[tb_id] = f"Mật khẩu tạm: {kq['mat_khau_tam']}"
         if kq["da_xac_nhan_truoc"]:
             flash(f"Hợp đồng đã được xác nhận trước đó – không tạo thêm khách thuê hay tài khoản (tài khoản: {kq['ten_dang_nhap']}).", "tin")
         elif kq["mat_khau_tam"]:
@@ -280,6 +370,36 @@ def ket_thuc(hd_id):
     except LoiNghiepVu as e:
         flash(e.thong_diep, "loi")
     return redirect(url_for("quan_ly.chi_tiet_hop_dong", hd_id=hd_id))
+
+
+@bp.route("/hop-dong/<int:hd_id>/tra-phong", methods=("GET", "POST"))
+@chi_quan_ly
+def tra_phong_form(hd_id):
+    """UC-HD-05: biên bản kiểm tra + chốt chỉ số + quyết toán cọc. POST buoc=xem → tính thử; buoc=lap → ghi và bàn giao."""
+    conn = get_db()
+    kt = tra_phong.khoi_tao(conn, g.tk, hd_id)
+    if kt["hop_dong"]["trang_thai"] != "HieuLuc":
+        flash("Hợp đồng không còn hiệu lực – không lập quyết toán trả phòng.", "loi")
+        return redirect(url_for("quan_ly.chi_tiet_hop_dong", hd_id=hd_id))
+    f, qt, loi = request.form, None, {}
+    if request.method == "POST":
+        try:
+            if f.get("buoc") == "lap":
+                qt = tra_phong.lap_quyet_toan(conn, g.tk, hd_id, f)
+                flash("Đã lập quyết toán trả phòng và kết thúc hợp đồng. "
+                      + (f"Hoàn khách {qt['tien_hoan']:,} đ.".replace(",", ".") if qt["tien_hoan"] or not qt["khach_tra_them"]
+                         else f"Khách cần trả thêm {qt['khach_tra_them']:,} đ.".replace(",", ".")), "ok")
+                return redirect(url_for("quan_ly.chi_tiet_hop_dong", hd_id=hd_id))
+            qt = tra_phong.tinh_quyet_toan(conn, g.tk, hd_id, f)
+        except LoiNhapLieu as e:
+            loi = e.loi
+            flash("Vui lòng kiểm tra lại biên bản trả phòng", "loi")
+        except LoiNghiepVu as e:
+            flash(e.thong_diep, "loi")
+    hang_muc = list(zip(f.getlist("hang_muc"), f.getlist("tinh_trang"), f.getlist("chi_phi"), f.getlist("ghi_chu_hm"))) \
+        if request.method == "POST" else [(t, "Tot", "0", "") for t in tra_phong.HANG_MUC_MAU]
+    return render_template("ql_tra_phong.html", kt=kt, hd=kt["hop_dong"], qt=qt, loi=loi, f=f, hang_muc=hang_muc,
+                           TINH_TRANG_KT=tra_phong.TINH_TRANG), (400 if loi else 200)
 
 
 @bp.route("/hop-dong/<int:hd_id>/gia-han", methods=("POST",))
@@ -444,6 +564,8 @@ def hoa_don_thang_form(hoa_don_id=None):
         if nhap:
             f = {"hop_dong_id": nhap["hop_dong_id"], "ky": nhap["ky"], "chi_so_dau": f"{nhap['chi_so_dien_dau']:g}",
                  "chi_so_cuoi": f"{nhap['chi_so_dien_cuoi']:g}", "don_gia_dien": nhap["don_gia_dien"], "han_thanh_toan": nhap["han_thanh_toan"]}
+            if nhap.get("chi_so_nuoc_dau") is not None:
+                f.update(chi_so_nuoc_dau=f"{nhap['chi_so_nuoc_dau']:g}", chi_so_nuoc_cuoi=f"{nhap['chi_so_nuoc_cuoi']:g}")
         else:
             f = {"ky": request.args.get("ky") or date.today().strftime("%m/%Y"), "hop_dong_id": request.args.get("hop_dong_id", ""),
                  "han_thanh_toan": hoa_don_thang.han_mac_dinh()}
@@ -451,13 +573,21 @@ def hoa_don_thang_form(hoa_don_id=None):
                 try:
                     gy = hoa_don_thang.goi_y(conn, g.tk, int(f["hop_dong_id"]))
                     f["don_gia_dien"] = gy["don_gia_dien"]
+                    if gy["chi_so_nuoc_dau"] is not None:
+                        f["chi_so_nuoc_dau"] = f"{gy['chi_so_nuoc_dau']:g}"
                     if gy["chi_so_dau"] is not None:
                         f["chi_so_dau"] = f"{gy['chi_so_dau']:g}"
                         flash(f"Gợi ý chỉ số đầu kỳ = chỉ số cuối kỳ {gy['ky_truoc']} ({gy['chi_so_dau']:g}).", "tin")
                 except (ValueError, LoiNghiepVu):
                     pass
     ky_chon = hoa_don_thang.chuan_ky(f.get("ky", "")) or ""
-    return render_template("ql_hoa_don_thang.html", ds_hd=ds_hd, f=f, loi=loi, bang=bang, nhap=nhap,
+    co_nuoc = False
+    if str(f.get("hop_dong_id") or "").isdigit():
+        try:
+            co_nuoc = hoa_don_thang.phi_hop_dong(cho_thue.xem_hop_dong(conn, g.tk, int(f["hop_dong_id"])))["nuoc"] > 0
+        except (LoiNghiepVu, KhongCoQuyen):
+            pass
+    return render_template("ql_hoa_don_thang.html", ds_hd=ds_hd, f=f, loi=loi, bang=bang, nhap=nhap, co_nuoc=co_nuoc,
                            ky_input=f"{ky_chon[3:]}-{ky_chon[:2]}" if ky_chon else "")
 
 

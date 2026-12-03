@@ -14,7 +14,7 @@ from fpdf import FPDF
 
 THU_MUC_FONT = Path(__file__).resolve().parent.parent / "fonts"
 
-PHIEN_BAN_DIEU_KHOAN = "v1.0"
+PHIEN_BAN_DIEU_KHOAN = "v1.1"   # v1.1: thuê tối thiểu 3 tháng, cọc 1 tháng trước khi lập hồ sơ, thu điện + nước cuối tháng
 DIEU_KHOAN = {
     "v1.0": [
         ("Mục đích thuê", "Bên A cho Bên B thuê phòng nêu trên để ở. Bên B không cho thuê lại, không chuyển nhượng khi chưa có "
@@ -32,6 +32,27 @@ DIEU_KHOAN = {
                               "thanh toán đúng hạn."),
         ("Chấm dứt hợp đồng", "Bên muốn chấm dứt trước hạn báo trước ít nhất 30 ngày. Khi kết thúc, hai bên lập biên bản bàn giao, "
                               "chốt chỉ số điện và quyết toán tiền cọc."),
+        ("Dữ liệu cá nhân", "Thông tin trong hồ sơ chỉ dùng để quản lý hợp đồng, hóa đơn và liên hệ với Bên B."),
+    ],
+    "v1.1": [
+        ("Mục đích thuê", "Bên A cho Bên B thuê phòng nêu trên để ở. Bên B không cho thuê lại, không chuyển nhượng khi chưa có "
+                          "đồng ý bằng văn bản của Bên A. Số người ở không vượt quá số đã khai trong hồ sơ."),
+        ("Thời hạn thuê", "Thời hạn thuê tối thiểu 3 tháng, ghi tại Điều khoản thuê. Gia hạn bằng phụ lục hợp đồng."),
+        ("Giá thuê và thanh toán", "Giá thuê cố định trong thời hạn hợp đồng. Cuối mỗi tháng Bên A phát hành hóa đơn gồm tiền "
+                                   "phòng, tiền điện và tiền nước tính theo chỉ số công tơ thực tế; Bên B thanh toán trước hạn ghi "
+                                   "trên hóa đơn bằng chuyển khoản (mã QR trên cổng khách thuê) hoặc tiền mặt có biên nhận."),
+        ("Tiền cọc", "Bên B đã đặt cọc trước 1 tháng tiền thuê để giữ phòng (số tiền ghi tại Điều khoản thuê). Tiền cọc không trừ "
+                     "vào tiền thuê hằng tháng và được hoàn trả khi kết thúc hợp đồng sau khi trừ các khoản còn nợ và chi phí khắc "
+                     "phục hư hỏng do Bên B gây ra (nếu có)."),
+        ("Hiệu lực", "Hợp đồng chỉ có hiệu lực khi hai bên ký bản in và Bên A xác nhận đã ký trên hệ thống. Việc Bên B đồng ý điều "
+                     "khoản trực tuyến là căn cứ lập bản hợp đồng này, chưa thay thế chữ ký. Sau khi xác nhận ký, Bên B nhận tài "
+                     "khoản khách thuê qua email."),
+        ("Trách nhiệm Bên A", "Bàn giao phòng đúng hiện trạng; bảo đảm điện, nước, an ninh chung; tiếp nhận và xử lý yêu cầu sửa "
+                              "chữa qua hệ thống trong thời gian hợp lý."),
+        ("Trách nhiệm Bên B", "Sử dụng phòng đúng mục đích, giữ gìn tài sản, tuân thủ nội quy tòa nhà, báo hư hỏng qua hệ thống và "
+                              "thanh toán đúng hạn."),
+        ("Chấm dứt hợp đồng", "Bên muốn chấm dứt trước hạn báo trước ít nhất 30 ngày. Khi kết thúc, hai bên lập biên bản bàn giao, "
+                              "chốt chỉ số điện, nước và quyết toán tiền cọc."),
         ("Dữ liệu cá nhân", "Thông tin trong hồ sơ chỉ dùng để quản lý hợp đồng, hóa đơn và liên hệ với Bên B."),
     ],
 }

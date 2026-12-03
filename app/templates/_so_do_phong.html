@@ -1,0 +1,31 @@
+{% from "_macro.html" import nhan with context %}
+{% set c = ct.can %}{% set h = ct.hop_dong %}
+<div class="sd-ct-dau">
+  <h2>Phòng {{ c.ma_can_ho }}</h2>{{ nhan(c.trang_thai, ct.TRANG_THAI_CAN[c.trang_thai]) }}
+</div>
+<p class="nho">{{ c.ten_toa }} · tầng {{ c.tang }} · {{ c.ten_loai or c.ma_loai or '—' }} · {{ c.dien_tich|so }} m² · niêm yết {{ c.gia_niem_yet|vnd }}</p>
+
+<h3>Khách thuê & hợp đồng</h3>
+{% if h %}
+<dl class="chi-doc gon">
+  <dt>Khách</dt><dd>{{ h.ho_ten or '—' }}{% if h.ma_khach %} <span class="nho">({{ h.ma_khach }})</span>{% endif %}</dd>
+  {% if h.so_dien_thoai %}<dt>Điện thoại</dt><dd>{{ h.so_dien_thoai }}</dd>{% endif %}
+  <dt>Hợp đồng</dt><dd>{{ h.ma_hop_dong }} {{ nhan(h.trang_thai, ct.TRANG_THAI_HOP_DONG[h.trang_thai]) }}</dd>
+  <dt>Thời hạn</dt><dd>{{ h.ngay_bat_dau|ngay(false) }} – {{ h.ngay_ket_thuc|ngay(false) }}{% if ct.con_ngay is not none %} · còn {{ ct.con_ngay }} ngày{% endif %}</dd>
+  <dt>Giá thuê · cọc</dt><dd>{{ h.gia_thue|vnd }} · {{ h.tien_coc|vnd }}{% if h.trang_thai_coc %} ({{ 'đã thu' if h.trang_thai_coc == 'DaThu' else 'chưa thu' }}){% endif %}</dd>
+</dl>
+{% if g.tk and chuc_vu_tk != 'NhanVien' %}<p><a href="{{ url_for('quan_ly.chi_tiet_hop_dong', hd_id=h.id) }}">Mở hợp đồng →</a></p>{% endif %}
+{% else %}<p class="nho">Phòng chưa có hợp đồng.</p>{% endif %}
+
+<h3>Công nợ {% if ct.cong_no %}<span class="mau-no">{{ ct.cong_no|vnd }}</span>{% else %}<span class="mau-ok">0 đ</span>{% endif %}</h3>
+{% if ct.hoa_don %}<ul class="sd-ds">{% for x in ct.hoa_don %}
+  <li><a href="{{ url_for('finance.chi_tiet', hd_id=x.id) }}">{{ x.ma_hoa_don }}</a> · kỳ {{ x.ky }} · còn {{ x.con_no|vnd }}
+    {% if x.qua_han_ngay %}<span class="nhan xau">Quá hạn {{ x.qua_han_ngay }} ngày</span>{% else %}<span class="nho">hạn {{ x.han_thanh_toan|ngay(false) }}</span>{% endif %}</li>{% endfor %}</ul>
+{% else %}<p class="nho">Không có hóa đơn còn nợ.</p>{% endif %}
+
+<h3>Sửa chữa{% if ct.sc_mo %} · {{ ct.sc_mo }} đang mở{% endif %}</h3>
+{% if ct.sua_chua %}<ul class="sd-ds">{% for s in ct.sua_chua %}
+  <li><a href="{{ url_for('repair.chi_tiet', yc_id=s.id) }}">{{ s.tieu_de }}</a> {{ nhan(s.trang_thai, ct.TRANG_THAI_SC[s.trang_thai]) }}{% if s.muc_uu_tien == 'Gap' %} <span class="nhan xau">Gấp</span>{% endif %}
+    <span class="nho">· {{ s.ngay_gui|ngay(false) }}</span></li>{% endfor %}</ul>
+  <p><a href="{{ url_for('repair.lich_su_can_ho', can_ho_id=c.id) }}">Lịch sử sửa chữa của phòng →</a></p>
+{% else %}<p class="nho">Chưa có yêu cầu sửa chữa.</p>{% endif %}

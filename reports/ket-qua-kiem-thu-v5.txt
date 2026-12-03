@@ -1,0 +1,240 @@
+Kết quả kiểm thử v5 – CNPM-PSE.G202 – 2026-12-03 16:28
+Lệnh: .venv/bin/pytest -o addopts= -v --cov=app --cov-report=term-missing --cov-fail-under=80
+
+============================= test session starts ==============================
+platform darwin -- Python 3.10.11, pytest-8.3.3, pluggy-1.7.0 -- /Users/nguyentuyetmai/CNPM/canho-app/.venv/bin/python3
+rootdir: /Users/nguyentuyetmai/CNPM/canho-app
+configfile: pytest.ini
+testpaths: tests
+plugins: cov-5.0.0
+collecting ... collected 187 items
+
+tests/test_bao_mat_bo_sung.py::test_csrf_login_thieu_token PASSED        [  0%]
+tests/test_bao_mat_bo_sung.py::test_csrf_token_sai PASSED                [  1%]
+tests/test_bao_mat_bo_sung.py::test_csrf_form_thuc_te PASSED             [  1%]
+tests/test_bao_mat_bo_sung.py::test_csrf_thanh_toan PASSED               [  2%]
+tests/test_bao_mat_bo_sung.py::test_chuyen_huong_khong_an_toan PASSED    [  2%]
+tests/test_bao_mat_bo_sung.py::test_cache_va_cookie PASSED               [  3%]
+tests/test_bao_mat_bo_sung.py::test_khoa_tai_khoan_dang_dang_nhap PASSED [  3%]
+tests/test_cho_thue.py::test_TC_CT_01_luong_day_du PASSED                [  4%]
+tests/test_cho_thue.py::test_TC_CT_02_sai_ma_tra_cuu PASSED              [  4%]
+tests/test_cho_thue.py::test_TC_CT_03_hai_khach_chot_cung_mot_can PASSED [  5%]
+tests/test_cho_thue.py::test_TC_CT_04_hop_dong_trung_thoi_gian PASSED    [  5%]
+tests/test_cho_thue.py::test_TC_CT_05_huy_giu_can_tra_lai_danh_sach PASSED [  6%]
+tests/test_cho_thue.py::test_TC_CT_06_thieu_thong_tin_ben_b PASSED       [  6%]
+tests/test_cho_thue.py::test_TC_CT_07_in_truoc_khi_ky_khong_kich_hoat PASSED [  7%]
+tests/test_cho_thue.py::test_TC_CT_08_xac_nhan_ky_hai_lan_khong_tao_trung PASSED [  8%]
+tests/test_cho_thue.py::test_TC_CT_09_khach_cu_thue_lai_dung_lai_ho_so PASSED [  8%]
+tests/test_cho_thue.py::test_TC_CT_10_dang_nhap_truoc_khi_co_tai_khoan PASSED [  9%]
+tests/test_cho_thue.py::test_TC_CT_11_khach_truy_cap_ho_so_nguoi_khac PASSED [  9%]
+tests/test_cho_thue.py::test_TC_CT_12_quan_ly_ngoai_pham_vi PASSED       [ 10%]
+tests/test_cho_thue.py::test_TC_CT_13_quan_ly_nhieu_toa PASSED           [ 10%]
+tests/test_cho_thue.py::test_TC_CT_14_chuyen_khoan_tu_choi_va_vuot_so_no PASSED [ 11%]
+tests/test_cho_thue.py::test_TC_CT_15_yeu_cau_xem_nhap_sai PASSED        [ 11%]
+tests/test_cho_thue.py::test_TC_CT_16_gia_han_va_dien_nuoc PASSED        [ 12%]
+tests/test_cho_thue.py::test_TC_CT_17_trang_cong_khai[/] PASSED          [ 12%]
+tests/test_cho_thue.py::test_TC_CT_17_trang_cong_khai[/can-ho] PASSED    [ 13%]
+tests/test_cho_thue.py::test_TC_CT_17_trang_cong_khai[/tra-cuu] PASSED   [ 13%]
+tests/test_cho_thue.py::test_TC_CT_17_trang_cong_khai[/dang-nhap] PASSED [ 14%]
+tests/test_cho_thue.py::test_TC_CT_18_moi_trang_mo_duoc[ql01-urls0] PASSED [ 14%]
+tests/test_cho_thue.py::test_TC_CT_18_moi_trang_mo_duoc[kt01-urls1] PASSED [ 15%]
+tests/test_dien_nuoc_hoa_don.py::test_migration_khong_mat_hoa_don_cu PASSED [ 16%]
+tests/test_dien_nuoc_hoa_don.py::test_ghi_chi_so_va_cau_hinh_phi PASSED  [ 16%]
+tests/test_dien_nuoc_hoa_don.py::test_ky_dau_phai_co_chu_thich PASSED    [ 17%]
+tests/test_dien_nuoc_hoa_don.py::test_chi_so_moi_khong_duoc_nho_hon_cu PASSED [ 17%]
+tests/test_dien_nuoc_hoa_don.py::test_chi_so_khong_duoc_trung PASSED     [ 18%]
+tests/test_dien_nuoc_hoa_don.py::test_noi_tiep_chi_so_ky_lien_ke PASSED  [ 18%]
+tests/test_dien_nuoc_hoa_don.py::test_thieu_ky_truoc_chang_lap_hoa_don_tu_dong PASSED [ 19%]
+tests/test_dien_nuoc_hoa_don.py::test_pham_vi_va_quyen PASSED            [ 19%]
+tests/test_dien_nuoc_hoa_don.py::test_lap_hoa_don_tu_dong_rollback_khi_thieu_du_lieu PASSED [ 20%]
+tests/test_dien_nuoc_hoa_don.py::test_lap_hoa_don_4_dong_tong_khop_va_nguon PASSED [ 20%]
+tests/test_dien_nuoc_hoa_don.py::test_hoa_don_da_phat_hanh_khoa_nguon PASSED [ 21%]
+tests/test_dien_nuoc_hoa_don.py::test_chua_duoc_lap_truoc_ngay_dau_thang_sau PASSED [ 21%]
+tests/test_dien_nuoc_hoa_don.py::test_cau_hinh_phi_khong_trung PASSED    [ 22%]
+tests/test_dien_nuoc_hoa_don.py::test_block_khi_2_hop_dong_cho_cung_can_ho_trong_ky PASSED [ 22%]
+tests/test_migrate.py::test_TC_MG_01_giu_nguyen_du_lieu PASSED           [ 23%]
+tests/test_migrate.py::test_TC_MG_02_dien_du_lieu_mac_dinh_va_chay_lai_an_toan PASSED [ 24%]
+tests/test_migrate.py::test_TC_MG_03_lenh_cli PASSED                     [ 24%]
+tests/test_migrate.py::test_TC_MG_04_nang_cap_tu_phien_ban_1_giu_chi_so PASSED [ 25%]
+tests/test_phan_quyen.py::test_PQ_01_khach_xem_hoa_don_cua_minh PASSED   [ 25%]
+tests/test_phan_quyen.py::test_PQ_02_khach_xem_hoa_don_khach_khac PASSED [ 26%]
+tests/test_phan_quyen.py::test_PQ_03_khach_cap_nhat_tien_da_thanh_toan PASSED [ 26%]
+tests/test_phan_quyen.py::test_PQ_04_quan_ly_trong_pham_vi PASSED        [ 27%]
+tests/test_phan_quyen.py::test_PQ_05_khach_gui_yeu_cau_can_ho_dang_thue PASSED [ 27%]
+tests/test_phan_quyen.py::test_PQ_06_khach_het_hop_dong_khong_gui_duoc PASSED [ 28%]
+tests/test_phan_quyen.py::test_PQ_07_quan_ly_ngoai_pham_vi PASSED        [ 28%]
+tests/test_phan_quyen.py::test_PQ_08_khach_xem_lich_su_hop_dong_da_ket_thuc PASSED [ 29%]
+tests/test_phan_quyen.py::test_PQ_09_khach_khong_xem_bao_cao PASSED      [ 29%]
+tests/test_pse.py::test_TC_PSE_01_dem_dung_592_phong_va_tien_coc PASSED  [ 30%]
+tests/test_pse.py::test_TC_PSE_02_seed_chay_lai_khong_trung PASSED       [ 31%]
+tests/test_pse.py::test_TC_PSE_03_lien_ket_ma_va_tin_nhan_mau PASSED     [ 31%]
+tests/test_pse.py::test_TC_PSE_04_danh_sach_loc_phan_trang PASSED        [ 32%]
+tests/test_pse.py::test_TC_PSE_05_dat_lich_xac_nhan_co_link_maps PASSED  [ 32%]
+tests/test_pse.py::test_TC_PSE_06_chi_dong_y_thue_moi_mo_ho_so PASSED    [ 33%]
+tests/test_pse.py::test_TC_PSE_07_ho_so_dieu_khoan_pdf_tieng_viet PASSED [ 33%]
+tests/test_pse.py::test_TC_PSE_08_pdf_mau_tu_bo_du_lieu PASSED           [ 34%]
+tests/test_pse.py::test_TC_PSE_09_xac_nhan_ky_doi_trang_thai_cung_luc PASSED [ 34%]
+tests/test_pse.py::test_TC_PSE_10_khong_lap_hai_hop_dong_trung_phong PASSED [ 35%]
+tests/test_pse.py::test_TC_PSE_11_hoa_don_tinh_dung_nhap_phat_hanh PASSED [ 35%]
+tests/test_pse.py::test_TC_PSE_12_ba_tinh_huong_hoa_don_demo PASSED      [ 36%]
+tests/test_pse.py::test_TC_PSE_13_qr_demo_va_doi_soat_khong_ghi_trung PASSED [ 36%]
+tests/test_pse.py::test_TC_PSE_14_qr_that_tu_cau_hinh PASSED             [ 37%]
+tests/test_pse.py::test_TC_PSE_15_cach_ly_toa PASSED                     [ 37%]
+tests/test_pse.py::test_TC_PSE_16_luong_day_du_bang_giao_dien PASSED     [ 38%]
+tests/test_pse.py::test_TC_PSE_17_xac_nhan_lich_gui_email_that_khi_co_smtp PASSED [ 39%]
+tests/test_pse.py::test_TC_PSE_18_gui_loi_khong_hong_thao_tac_va_gui_lai PASSED [ 39%]
+tests/test_pse.py::test_TC_PSE_19_khong_gui_ten_mien_demo_va_khi_chua_cau_hinh PASSED [ 40%]
+tests/test_pse.py::test_TC_PSE_20_giao_dich_loi_khong_gui_email PASSED   [ 40%]
+tests/test_qd09.py::test_qd09_gui_hai_lan_chi_ghi_mot_lan PASSED         [ 41%]
+tests/test_qd09.py::test_qd09_gui_lai_sau_khi_thu_du_khong_tao_giao_dich PASSED [ 41%]
+tests/test_qd09.py::test_qd09_khong_dung_token_cu_cho_so_tien_moi PASSED [ 42%]
+tests/test_qd09.py::test_qd09_token_yeu_cau_migration PASSED             [ 42%]
+tests/test_qd09.py::test_qd09_hai_token_khac_nhau_la_hai_lan_thu PASSED  [ 43%]
+tests/test_quan_tri.py::test_TC_QT_01_tai_khoan_demo_va_chuc_vu PASSED   [ 43%]
+tests/test_quan_tri.py::test_TC_QT_02_nhan_vien_chi_dung_chuc_nang_van_hanh PASSED [ 44%]
+tests/test_quan_tri.py::test_TC_QT_03_quan_tri_thay_moi_toa_va_quan_ly_khong_vao_quan_tri PASSED [ 44%]
+tests/test_quan_tri.py::test_TC_QT_04_tao_khoa_dat_lai_mat_khau PASSED   [ 45%]
+tests/test_quan_tri.py::test_TC_QT_05_nhat_ky_ghi_thao_tac_va_tu_choi PASSED [ 45%]
+tests/test_quan_tri.py::test_TC_QT_06_nhac_het_han_theo_moc_khong_trung PASSED [ 46%]
+tests/test_quan_tri.py::test_TC_QT_07_bang_kanban_va_tim_kiem PASSED     [ 47%]
+tests/test_quan_tri.py::test_TC_QT_08_tai_chinh_tong_hop_loc_ky_xuat_csv PASSED [ 47%]
+tests/test_quan_tri.py::test_TC_QT_09_cong_khach_the_tong_quan PASSED    [ 48%]
+tests/test_quan_tri.py::test_TC_QT_10_tong_quan_quan_tri PASSED          [ 48%]
+tests/test_sua_chua.py::test_TC_SC_01_khach_gui_yeu_cau PASSED           [ 49%]
+tests/test_sua_chua.py::test_TC_SC_02_thieu_du_lieu[-V\xf2i n\u01b0\u1edbc b\u1ed3n r\u1eeda b\u1ecb r\xf2 r\u1ec9 li\xean t\u1ee5c] PASSED [ 49%]
+tests/test_sua_chua.py::test_TC_SC_02_thieu_du_lieu[V\xf2i n\u01b0\u1edbc-] PASSED [ 50%]
+tests/test_sua_chua.py::test_TC_SC_02_thieu_du_lieu[V\xf2i n\u01b0\u1edbc-ng\u1eafn] PASSED [ 50%]
+tests/test_sua_chua.py::test_TC_SC_03_anh_khong_hop_le[anh0] PASSED      [ 51%]
+tests/test_sua_chua.py::test_TC_SC_03_anh_khong_hop_le[anh1] PASSED      [ 51%]
+tests/test_sua_chua.py::test_TC_SC_03_anh_khong_hop_le[anh2] PASSED      [ 52%]
+tests/test_sua_chua.py::test_TC_SC_04_canh_bao_trung PASSED              [ 52%]
+tests/test_sua_chua.py::test_TC_SC_05_quan_ly_ghi_nhan_thay PASSED       [ 53%]
+tests/test_sua_chua.py::test_TC_SC_06_ghi_nhan_thay_can_ho_khong_hop_le PASSED [ 54%]
+tests/test_sua_chua.py::test_TC_SC_07_luong_chinh_den_hoan_thanh PASSED  [ 54%]
+tests/test_sua_chua.py::test_TC_SC_08_chuyen_trang_thai_sai_quy_tac[ChoXacNhan] PASSED [ 55%]
+tests/test_sua_chua.py::test_TC_SC_08_chuyen_trang_thai_sai_quy_tac[HoanThanh] PASSED [ 55%]
+tests/test_sua_chua.py::test_TC_SC_08_chuyen_trang_thai_sai_quy_tac[DangXuLy] PASSED [ 56%]
+tests/test_sua_chua.py::test_TC_SC_09_tu_choi_huy_bat_buoc_ly_do PASSED  [ 56%]
+tests/test_sua_chua.py::test_TC_SC_10_khach_khong_cap_nhat_trang_thai PASSED [ 57%]
+tests/test_sua_chua.py::test_TC_SC_11_ket_qua_va_chi_phi PASSED          [ 57%]
+tests/test_sua_chua.py::test_TC_SC_12_khach_phan_hoi_chua_dat PASSED     [ 58%]
+tests/test_sua_chua.py::test_TC_SC_13_khach_khac_khong_xac_nhan PASSED   [ 58%]
+tests/test_sua_chua.py::test_TC_SC_14_cap_nhat_dong_thoi PASSED          [ 59%]
+tests/test_sua_chua.py::test_TC_SC_15_danh_sach_va_lich_su_theo_quyen PASSED [ 59%]
+tests/test_sua_chua.py::test_TC_SC_16_giao_dien_gui_kem_anh_va_cap_nhat PASSED [ 60%]
+tests/test_tai_khoan.py::test_TC_TK_01_dang_nhap_dung PASSED             [ 60%]
+tests/test_tai_khoan.py::test_TC_TK_02_sai_mat_khau PASSED               [ 61%]
+tests/test_tai_khoan.py::test_TC_TK_03_chua_dang_nhap_bi_chuyen_huong PASSED [ 62%]
+tests/test_tai_khoan.py::test_TC_TK_04_dang_xuat PASSED                  [ 62%]
+tests/test_tai_khoan.py::test_TC_TK_05_tai_khoan_bi_khoa PASSED          [ 63%]
+tests/test_tai_khoan.py::test_TC_TK_06_mat_khau_duoc_ma_hoa PASSED       [ 63%]
+tests/test_thanh_toan.py::test_DC_01_thanh_toan_du_mot_lan PASSED        [ 64%]
+tests/test_thanh_toan.py::test_DC_02_DC_03_thanh_toan_hai_lan PASSED     [ 64%]
+tests/test_thanh_toan.py::test_DC_04_hai_lan_thu_con_500k PASSED         [ 65%]
+tests/test_thanh_toan.py::test_DC_05_chuyen_thua_bi_tu_choi PASSED       [ 65%]
+tests/test_thanh_toan.py::test_DC_06_nhap_dung_so_con_lai PASSED         [ 66%]
+tests/test_thanh_toan.py::test_DC_07_hoa_don_da_thu_du PASSED            [ 66%]
+tests/test_thanh_toan.py::test_DC_08_du_lieu_khong_hop_le[0-2026-11-09] PASSED [ 67%]
+tests/test_thanh_toan.py::test_DC_08_du_lieu_khong_hop_le[-200000-2026-11-09] PASSED [ 67%]
+tests/test_thanh_toan.py::test_DC_08_du_lieu_khong_hop_le[100000-] PASSED [ 68%]
+tests/test_thanh_toan.py::test_DC_08_du_lieu_khong_hop_le[abc-2026-11-09] PASSED [ 68%]
+tests/test_thanh_toan.py::test_DC_09_ba_lan_thu_so_le PASSED             [ 69%]
+tests/test_thanh_toan.py::test_DC_10_khach_xem_khop_quan_ly PASSED       [ 70%]
+tests/test_thanh_toan.py::test_DC_11_truy_cap_trai_quyen PASSED          [ 70%]
+tests/test_thanh_toan.py::test_DC_12_bao_cao_ky_khop_bo_du_lieu PASSED   [ 71%]
+tests/test_thanh_toan.py::test_TC_TT_13_giao_dien_ghi_nhan_thanh_toan PASSED [ 71%]
+tests/test_thanh_toan.py::test_TC_TT_14_khoi_tao_du_lieu_minh_hoa PASSED [ 72%]
+tests/test_tich_hop.py::test_TC_TH_01_them_can_ho_va_hien_cong_khai PASSED [ 72%]
+tests/test_tich_hop.py::test_TC_TH_02_them_can_ho_du_lieu_sai PASSED     [ 73%]
+tests/test_tich_hop.py::test_TC_TH_03_sua_va_xoa_can_ho PASSED           [ 73%]
+tests/test_tich_hop.py::test_TC_TH_04_sua_khach_thue PASSED              [ 74%]
+tests/test_tich_hop.py::test_TC_TH_05_ket_thuc_hop_dong PASSED           [ 74%]
+tests/test_tich_hop.py::test_TC_TH_06_nhat_ky_hop_dong_va_trigger_vong_doi PASSED [ 75%]
+tests/test_tich_hop.py::test_TC_TH_07_hoa_don_da_thu_khong_sua_khong_xoa PASSED [ 75%]
+tests/test_tich_hop.py::test_TC_TH_08_thanh_toan_qua_giao_dien_khong_ghi_trung PASSED [ 76%]
+tests/test_tich_hop.py::test_TC_TH_09_don_gia_ky_va_lap_hoa_don PASSED   [ 77%]
+tests/test_tich_hop.py::test_TC_TH_10_anh_gia_mao_bi_tu_choi_va_khong_de_lai_tep PASSED [ 77%]
+tests/test_tich_hop.py::test_TC_TH_11_xem_anh_theo_quyen PASSED          [ 78%]
+tests/test_tich_hop.py::test_TC_TH_12_khach_thue_khong_vao_trang_quan_ly[/quan-ly/can-ho] PASSED [ 78%]
+tests/test_tich_hop.py::test_TC_TH_12_khach_thue_khong_vao_trang_quan_ly[/quan-ly/can-ho/moi] PASSED [ 79%]
+tests/test_tich_hop.py::test_TC_TH_12_khach_thue_khong_vao_trang_quan_ly[/quan-ly/can-ho/1/sua] PASSED [ 79%]
+tests/test_tich_hop.py::test_TC_TH_12_khach_thue_khong_vao_trang_quan_ly[/quan-ly/khach-thue/1] PASSED [ 80%]
+tests/test_tich_hop.py::test_TC_TH_12_khach_thue_khong_vao_trang_quan_ly[/quan-ly/dien-nuoc] PASSED [ 80%]
+tests/test_tich_hop.py::test_TC_TH_12_khach_thue_khong_vao_trang_quan_ly[/quan-ly/dien-nuoc/don-gia] PASSED [ 81%]
+tests/test_tich_hop.py::test_TC_TH_12_khach_thue_khong_vao_trang_quan_ly[/quan-ly/hop-dong/1] PASSED [ 81%]
+tests/test_tich_hop.py::test_TC_TH_12_khach_thue_khong_vao_trang_quan_ly[/quan-ly/dashboard] PASSED [ 82%]
+tests/test_tich_hop.py::test_TC_TH_13_quan_ly_toa_khac_bi_chan[/quan-ly/can-ho/1/sua] PASSED [ 82%]
+tests/test_tich_hop.py::test_TC_TH_13_quan_ly_toa_khac_bi_chan[/quan-ly/khach-thue/1] PASSED [ 83%]
+tests/test_tich_hop.py::test_TC_TH_13_quan_ly_toa_khac_bi_chan[/quan-ly/hop-dong/1] PASSED [ 83%]
+tests/test_tich_hop.py::test_TC_TH_13_quan_ly_toa_khac_bi_chan[/hoa-don/1] PASSED [ 84%]
+tests/test_tich_hop.py::test_TC_TH_13_quan_ly_toa_khac_bi_chan[/sua-chua/1] PASSED [ 85%]
+tests/test_tich_hop.py::test_TC_TH_14_csrf_chuc_nang_moi[/quan-ly/can-ho/moi] PASSED [ 85%]
+tests/test_tich_hop.py::test_TC_TH_14_csrf_chuc_nang_moi[/quan-ly/hop-dong/1/ket-thuc] PASSED [ 86%]
+tests/test_tich_hop.py::test_TC_TH_14_csrf_chuc_nang_moi[/quan-ly/dien-nuoc/ghi] PASSED [ 86%]
+tests/test_tich_hop.py::test_TC_TH_14_csrf_chuc_nang_moi[/quan-ly/dien-nuoc/don-gia] PASSED [ 87%]
+tests/test_tich_hop.py::test_TC_TH_15_duong_dan_cu_nhanh_tai_chinh[/dien-nuoc] PASSED [ 87%]
+tests/test_tich_hop.py::test_TC_TH_15_duong_dan_cu_nhanh_tai_chinh[/cau-hinh-phi] PASSED [ 88%]
+tests/test_tich_hop.py::test_TC_TH_15_duong_dan_cu_nhanh_tai_chinh[/hoa-don/lap] PASSED [ 88%]
+tests/test_tich_hop.py::test_TC_TH_16_trang_moi_mo_duoc[ql01-urls0] PASSED [ 89%]
+tests/test_tich_hop.py::test_TC_TH_16_trang_moi_mo_duoc[ql03-urls1] PASSED [ 89%]
+tests/test_tinh_phi.py::test_mau_bang_thu_tien_2950000 PASSED            [ 90%]
+tests/test_tinh_phi.py::test_tien_thue_le_thang_15_tren_30_ngay PASSED   [ 90%]
+tests/test_tinh_phi.py::test_lam_tron_half_up_tung_khoan PASSED          [ 91%]
+tests/test_tinh_phi.py::test_du_lieu_sai_khong_duoc_tinh[dien_moi-4170] PASSED [ 91%]
+tests/test_tinh_phi.py::test_du_lieu_sai_khong_duoc_tinh[nuoc_moi-161] PASSED [ 92%]
+tests/test_tinh_phi.py::test_du_lieu_sai_khong_duoc_tinh[dien_cu--1] PASSED [ 93%]
+tests/test_tinh_phi.py::test_du_lieu_sai_khong_duoc_tinh[dien_moi-] PASSED [ 93%]
+tests/test_tinh_phi.py::test_du_lieu_sai_khong_duoc_tinh[dien_moi-abc] PASSED [ 94%]
+tests/test_tinh_phi.py::test_du_lieu_sai_khong_duoc_tinh[dien_moi-1e6] PASSED [ 94%]
+tests/test_tinh_phi.py::test_du_lieu_sai_khong_duoc_tinh[nuoc_moi-None] PASSED [ 95%]
+tests/test_tinh_phi.py::test_du_lieu_sai_khong_duoc_tinh[don_gia_dien--100] PASSED [ 95%]
+tests/test_tinh_phi.py::test_du_lieu_sai_khong_duoc_tinh[don_gia_nuoc-25000.5] PASSED [ 96%]
+tests/test_tinh_phi.py::test_du_lieu_sai_khong_duoc_tinh[gia_thue-0] PASSED [ 96%]
+tests/test_tinh_phi.py::test_du_lieu_sai_khong_duoc_tinh[ky-13/2026] PASSED [ 97%]
+tests/test_tinh_phi.py::test_du_lieu_sai_khong_duoc_tinh[ky-10-2026] PASSED [ 97%]
+tests/test_tinh_phi.py::test_du_lieu_sai_khong_duoc_tinh[tu_ngay-2026-09-30] PASSED [ 98%]
+tests/test_tinh_phi.py::test_du_lieu_sai_khong_duoc_tinh[den_ngay-2026-11-01] PASSED [ 98%]
+tests/test_tinh_phi.py::test_du_lieu_sai_khong_duoc_tinh[tu_ngay-2026-10-32] PASSED [ 99%]
+tests/test_tinh_phi.py::test_chi_so_bang_nhau_hop_le PASSED              [100%]
+
+--------- coverage: platform darwin, python 3.10.11-final-0 ----------
+Name                                Stmts   Miss  Cover   Missing
+-----------------------------------------------------------------
+app/__init__.py                       165     27    84%   60, 104-110, 117-123, 129-137, 176, 205-206
+app/db.py                             118      3    97%   46, 59, 208
+app/migrate.py                        112      4    96%   647, 650-652
+app/routes/__init__.py                  0      0   100%
+app/routes/auth.py                    109     11    90%   39, 43-44, 53-54, 64, 131, 134, 136, 138, 144
+app/routes/cong_khai.py               142     17    88%   16-17, 35, 50-52, 92-93, 103-105, 136-138, 148-149, 179
+app/routes/dien_nuoc_hoa_don.py        15      0   100%
+app/routes/finance.py                 105      5    95%   30, 39, 100, 114, 128
+app/routes/khach.py                    39      1    97%   14
+app/routes/quan_ly.py                 386     83    78%   61, 83, 85, 101, 117-118, 122-132, 141-142, 156, 164-169, 181-183, 194-200, 207-212, 226-228, 287, 289, 303-307, 318-321, 332-335, 365-367, 384-385, 415-417, 426, 435-438, 452-455, 471, 483-484, 496-497, 504-510
+app/routes/quan_tri.py                 60      4    93%   55-56, 77-78
+app/routes/repair.py                  102     15    85%   77, 98, 100, 114-115, 122-127, 133-136
+app/seed_pse.py                       189      6    97%   44, 59, 256-258, 286
+app/services/__init__.py               10      0   100%
+app/services/bao_cao.py                75      1    99%   47
+app/services/cho_thue.py              409     90    78%   37-38, 62-71, 116, 120, 125, 136-138, 146, 175, 191, 194-195, 207-209, 231, 236, 239, 241, 243, 246, 248, 250, 255, 259, 281-282, 293, 295, 301, 307-309, 324, 327, 331, 336, 338, 342, 351, 356-358, 368, 381, 402-403, 420, 422, 426, 437, 458, 466-471, 479, 483, 485, 487, 498-500, 505-511, 525, 527, 548-553
+app/services/dien_nuoc.py              27      4    85%   16, 21-23
+app/services/dien_nuoc_hoa_don.py     166     23    86%   25, 28, 34, 37-38, 44-45, 51-52, 57, 76, 109-111, 142, 145, 158, 178, 184, 190, 193, 217-218, 220
+app/services/email_gui.py              69      8    88%   65-68, 84, 101, 105-106
+app/services/finance.py               137     11    92%   23, 46-47, 49, 53, 109, 114-116, 118, 134
+app/services/ho_so.py                  92      5    95%   32, 78, 117, 119, 127
+app/services/ho_so_thue.py            195     38    81%   69, 71-72, 74, 80, 87, 102-104, 116, 137, 140, 142, 147, 149, 151, 153, 155, 157, 160, 163, 168, 176, 178, 195, 197, 199, 203, 206, 215-216, 247-248, 260, 262, 265, 274, 276
+app/services/hoa_don_thang.py         133     28    79%   28-30, 36-37, 56-58, 70, 74, 87, 91, 94, 97, 129-133, 147-148, 162-165, 187-189, 196
+app/services/hop_dong_pdf.py          119      6    95%   53-54, 60-61, 128, 177
+app/services/nhac_han.py               23      1    96%   28
+app/services/nhat_ky.py                30      4    87%   71, 73, 77, 79
+app/services/phan_quyen.py             62      7    89%   30-31, 62, 75, 81, 86, 96
+app/services/quan_tri.py               61      5    92%   47, 51, 53, 73, 77
+app/services/repair.py                149     13    91%   62, 84, 90, 109-111, 119, 142, 146, 156, 158, 186-187
+app/services/thanh_toan_qr.py          93     14    85%   63, 66, 93, 95, 99-101, 105-107, 109, 111, 132-133
+app/services/thong_bao.py              36      2    94%   75-76
+app/services/tinh_phi.py               66      6    91%   26-27, 29, 36, 48, 72
+-----------------------------------------------------------------
+TOTAL                                3494    442    87%
+
+Required test coverage of 80% reached. Total coverage: 87.35%
+
+======================= 187 passed in 125.36s (0:02:05) ========================

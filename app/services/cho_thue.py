@@ -17,9 +17,11 @@ from . import KhongCoQuyen, LoiNghiepVu, LoiNhapLieu
 from .phan_quyen import kiem_tra_can_ho, la_khach, la_quan_ly, sql_toa, trong_pham_vi, yeu_cau_quan_ly
 from ..db import now
 from . import thong_bao
+from .chinh_sach import dieu_kien_van_ban
 
 TRANG_THAI_CAN = {"Trong": "Trống", "DangGiu": "Chờ ký", "DangThue": "Đã cho thuê", "DangSuaChua": "Bảo trì"}
-TRANG_THAI_YC = {"ChoXacNhan": "Chờ xác nhận lịch", "DaHenLich": "Đã xác nhận lịch", "DongYThue": "Đã xem – đồng ý thuê",
+TRANG_THAI_YC = {"ChoXacNhan": "Chờ xác nhận lịch", "DaHenLich": "Đã xác nhận lịch", "DaXem": "Đã xem – chờ khách trả lời",
+                 "ChoCoc": "Đồng ý thuê – chờ đặt cọc", "DongYThue": "Đã nhận cọc – chờ khách điền hồ sơ",
                  "KhongThue": "Đã xem – không thuê", "DaChot": "Đã chốt – chờ khách điền Bên B",
                  "ChoKy": "Chờ ký hợp đồng", "DaKy": "Đã ký hợp đồng", "DaHuy": "Đã hủy"}
 TRANG_THAI_HOP_DONG = {"Nhap": "Chờ khách điền Bên B", "ChoKy": "Chờ ký", "HieuLuc": "Đã ký – đang hiệu lực",
@@ -96,8 +98,15 @@ def tim_phong(conn: sqlite3.Connection, toa: str = "", loai: str = "", gia_tu=No
             "so_trang": so_trang}
 
 
+def _dong_ma(ma_tra_cuu: str, ma_lich: str | None, duong_dan_tra_cuu=None) -> str:
+    """Khối "mã tra cứu" chèn vào email gửi khách – để khách luôn tìm lại được yêu cầu của mình."""
+    link = duong_dan_tra_cuu(ma_tra_cuu) if duong_dan_tra_cuu else f"/tra-cuu/{ma_tra_cuu}"
+    return (f"MÃ TRA CỨU: {ma_tra_cuu}" + (f" (lịch {ma_lich})" if ma_lich else "")
+            + f"\nTheo dõi lịch xem, trả lời sau buổi xem và đặt cọc tại: {link}")
+
+
 def tao_yeu_cau_xem(conn: sqlite3.Connection, can_ho_id: int, ho_ten: str, so_dien_thoai: str, thoi_gian: str, ghi_chu: str = "",
-                    email: str | None = None) -> str:
+                    email: str | None = None, duong_dan_tra_cuu=None) -> str:
     """Trả về mã tra cứu. Không thay đổi trạng thái căn hộ. Tạo mã lịch (LXnn) và mã khách (KHnn, trạng thái Chưa thuê).
     `email=None`: gọi từ mã cũ không có trường email; chuỗi rỗng từ biểu mẫu → báo thiếu email."""
     ho_ten, sdt = (ho_ten or "").strip(), re.sub(r"[\s.]", "", so_dien_thoai or "")
@@ -128,10 +137,19 @@ def tao_yeu_cau_xem(conn: sqlite3.Connection, can_ho_id: int, ho_ten: str, so_di
     conn.execute("BEGIN IMMEDIATE")
     try:
         kh_id = _tao_khach(conn, ho_ten, sdt, email or None)
-        conn.execute("""INSERT INTO yeu_cau_thue(ma_tra_cuu, ma_lich, can_ho_id, khach_thue_id, ho_ten, so_dien_thoai, email,
+        ma_lich = ma_tiep_theo(conn, "yeu_cau_thue", "ma_lich", "LX")
+        yc_id = conn.execute("""INSERT INTO yeu_cau_thue(ma_tra_cuu, ma_lich, can_ho_id, khach_thue_id, ho_ten, so_dien_thoai, email,
                         thoi_gian_muon, ghi_chu, ngay_tao) VALUES (?,?,?,?,?,?,?,?,?,?)""",
-                     (ma, ma_tiep_theo(conn, "yeu_cau_thue", "ma_lich", "LX"), can_ho_id, kh_id, ho_ten, sdt, email or None,
-                      tg.isoformat(timespec="minutes"), (ghi_chu or "").strip() or None, now()))
+                     (ma, ma_lich, can_ho_id, kh_id, ho_ten, sdt, email or None,
+                      tg.isoformat(timespec="minutes"), (ghi_chu or "").strip() or None, now())).lastrowid
+        if email:
+            ma_can_ho = conn.execute("SELECT ma_can_ho FROM can_ho WHERE id=?", (can_ho_id,)).fetchone()[0]
+            thong_bao.tao(conn, loai="LichXem", yeu_cau_thue_id=yc_id, khach_thue_id=kh_id, nguoi_nhan=ho_ten, dia_chi_nhan=email,
+                          tieu_de=f"Đã nhận yêu cầu xem phòng {ma_can_ho} – mã tra cứu {ma}",
+                          noi_dung=(f"Cảm ơn bạn đã đặt lịch xem phòng {ma_can_ho} lúc {tg:%H:%M %d/%m/%Y}. "
+                                    "Người quản lý tòa sẽ xác nhận hoặc đổi lịch và gửi email kèm địa chỉ, Google Maps.\n\n"
+                                    + _dong_ma(ma, ma_lich, duong_dan_tra_cuu)),
+                          lien_ket=duong_dan_tra_cuu(ma) if duong_dan_tra_cuu else None)
         conn.execute("COMMIT")
     except Exception:
         conn.execute("ROLLBACK")
@@ -144,7 +162,7 @@ def tra_cuu(conn: sqlite3.Connection, ma: str) -> dict | None:
     m = chuan_hoa_ma(ma)
     if len(m) != 12:
         return None
-    yc = conn.execute("""SELECT y.*, c.ma_can_ho, c.so_can_ho, c.toa_nha, c.dien_tich, c.gia_niem_yet, t.ten AS ten_toa, t.dia_chi AS dia_chi_toa
+    yc = conn.execute("""SELECT y.*, c.ma_can_ho, c.so_can_ho, c.toa_nha, c.dien_tich, c.gia_niem_yet, c.anh, c.loai, t.ten AS ten_toa, t.dia_chi AS dia_chi_toa
                          FROM yeu_cau_thue y JOIN can_ho c ON c.id=y.can_ho_id JOIN toa_nha t ON t.ma=c.toa_nha
                          WHERE replace(y.ma_tra_cuu,'-','')=?""", (m,)).fetchone()
     if yc is None:
@@ -184,7 +202,7 @@ def lay_yeu_cau(conn, tk, yc_id) -> dict:
     return yc
 
 
-def hen_lich(conn: sqlite3.Connection, tk, yc_id: int, lich_hen: str) -> None:
+def hen_lich(conn: sqlite3.Connection, tk, yc_id: int, lich_hen: str, duong_dan_tra_cuu=None) -> None:
     """Xác nhận lịch khách đề xuất hoặc đổi sang lịch khác."""
     yc = _yeu_cau_trong_pham_vi(conn, tk, yc_id)
     if yc["trang_thai"] not in ("ChoXacNhan", "DaHenLich"):
@@ -201,7 +219,10 @@ def hen_lich(conn: sqlite3.Connection, tk, yc_id: int, lich_hen: str) -> None:
         thong_bao.tao(conn, loai="LichXem", yeu_cau_thue_id=yc_id, khach_thue_id=yc["khach_thue_id"], nguoi_nhan=yc["ho_ten"],
                       dia_chi_nhan=yc["email"] or yc["so_dien_thoai"],
                       tieu_de=("Đổi lịch" if yc["trang_thai"] == "DaHenLich" else "Xác nhận lịch") + f" xem phòng {yc['ma_can_ho']}",
-                      noi_dung=thong_bao.tin_lich_xem(yc["ma_can_ho"], lich, dia_chi), lien_ket=thong_bao.link_maps(dia_chi),
+                      noi_dung=thong_bao.tin_lich_xem(yc["ma_can_ho"], lich, dia_chi) + "\n\n" + dieu_kien_van_ban(
+                          conn.execute("SELECT gia_niem_yet FROM can_ho WHERE id=?", (yc["can_ho_id"],)).fetchone()[0])
+                          + "\n\n" + _dong_ma(yc["ma_tra_cuu"], yc["ma_lich"], duong_dan_tra_cuu),
+                      lien_ket=thong_bao.link_maps(dia_chi),
                       nguoi_tao=tk["id"])
         conn.execute("COMMIT")
     except Exception:
@@ -300,6 +321,8 @@ def huy_yeu_cau(conn: sqlite3.Connection, tk, yc_id: int, ly_do: str) -> None:
             if n != 1:
                 raise LoiNghiepVu("Hợp đồng đã ký, không thể hủy giữ căn", "CT-05")
             ghi_lich_su(conn, yc["hop_dong_id"], "Huy", None, "DaHuy", ly_do.strip(), tk["id"])
+            conn.execute("UPDATE can_ho SET trang_thai='Trong' WHERE id=? AND trang_thai='DangGiu'", (yc["can_ho_id"],))
+        elif yc["trang_thai_coc"] == "DaNhan":           # đã nhận cọc, chưa lập hợp đồng → trả phòng về Trống (hoàn cọc ngoài hệ thống)
             conn.execute("UPDATE can_ho SET trang_thai='Trong' WHERE id=? AND trang_thai='DangGiu'", (yc["can_ho_id"],))
         conn.execute("UPDATE yeu_cau_thue SET trang_thai='DaHuy', ly_do_huy=? WHERE id=?", (ly_do.strip(), yc_id))
         conn.execute("UPDATE ho_so_thue SET trang_thai='DaHuy' WHERE yeu_cau_thue_id=? AND trang_thai != 'DaXacNhanKy'", (yc_id,))
@@ -447,7 +470,9 @@ def xac_nhan_da_ky(conn: sqlite3.Connection, tk, hd_id: int, ngay_ky: str) -> di
         conn.execute("UPDATE can_ho SET trang_thai='DangThue' WHERE id=?", (hd["can_ho_id"],))
         conn.execute("UPDATE khach_thue SET trang_thai='DangThue' WHERE id=?", (kh_id,))
         conn.execute("UPDATE yeu_cau_thue SET trang_thai='DaKy' WHERE hop_dong_id=?", (hd_id,))
-        conn.execute("UPDATE ho_so_thue SET trang_thai='DaXacNhanKy' WHERE hop_dong_id=?", (hd_id,))
+        # BUG-04: sau khi ký, link hồ sơ chỉ còn xem trang kết quả thêm 7 ngày – khách dùng tài khoản riêng
+        conn.execute("""UPDATE ho_so_thue SET trang_thai='DaXacNhanKy', het_han_truy_cap=strftime('%Y-%m-%dT%H:%M:%S','now','localtime','+7 days')
+                        WHERE hop_dong_id=?""", (hd_id,))
         ghi_lich_su(conn, hd_id, "KichHoat", "ChoKy", "HieuLuc", f"Hai bên đã ký ngày {nk:%d/%m/%Y}", tk["id"])
         tkk = conn.execute("SELECT * FROM tai_khoan WHERE khach_thue_id=?", (kh_id,)).fetchone()
         mat_khau_tam = None
@@ -511,6 +536,17 @@ def doi_trang_thai_can(conn: sqlite3.Connection, tk, can_ho_id: int, trang_thai:
         raise LoiNghiepVu("Căn đang giữ hoặc đang cho thuê – không đổi được", "CT-11")
 
 
+def ghi_ket_thuc(conn: sqlite3.Connection, tk, hd: dict, ngay_iso: str, ly_do: str, can_sua_chua: bool, hoan: int) -> None:
+    """Ghi biên bản kết thúc + chuyển trạng thái hợp đồng/căn/khách – gọi bên trong giao dịch đã mở."""
+    conn.execute("""INSERT INTO ket_thuc_hop_dong(hop_dong_id, ngay_thuc_te, ly_do, can_sua_chua, tien_coc_hoan, nguoi_xac_nhan)
+                    VALUES (?,?,?,?,?,?)""", (hd["id"], ngay_iso, ly_do, int(bool(can_sua_chua)), hoan, tk["id"]))
+    conn.execute("UPDATE hop_dong SET trang_thai='DaKetThuc' WHERE id=?", (hd["id"],))
+    conn.execute("UPDATE can_ho SET trang_thai=? WHERE id=?", ("DangSuaChua" if can_sua_chua else "Trong", hd["can_ho_id"]))
+    conn.execute("""UPDATE khach_thue SET trang_thai='DaThue' WHERE id=? AND NOT EXISTS
+                    (SELECT 1 FROM hop_dong h WHERE h.khach_thue_id=khach_thue.id AND h.trang_thai='HieuLuc')""", (hd["khach_thue_id"],))
+    ghi_lich_su(conn, hd["id"], "KetThuc", "HieuLuc", "DaKetThuc", ly_do, tk["id"], kt_cu=hd["ngay_ket_thuc"], kt_moi=ngay_iso)
+
+
 def ket_thuc_hop_dong(conn: sqlite3.Connection, tk, hd_id: int, ngay_thuc_te: str, ly_do: str, can_sua_chua: bool,
                       tien_coc_hoan) -> None:
     """UC-HD-04: lập biên bản kết thúc (ngày thực tế, lý do, tiền cọc hoàn), hợp đồng Đã kết thúc,
@@ -536,14 +572,7 @@ def ket_thuc_hop_dong(conn: sqlite3.Connection, tk, hd_id: int, ngay_thuc_te: st
         raise LoiNhapLieu(loi)
     conn.execute("BEGIN IMMEDIATE")
     try:
-        conn.execute("""INSERT INTO ket_thuc_hop_dong(hop_dong_id, ngay_thuc_te, ly_do, can_sua_chua, tien_coc_hoan, nguoi_xac_nhan)
-                        VALUES (?,?,?,?,?,?)""", (hd_id, nt.isoformat(), ly_do.strip(), int(bool(can_sua_chua)), hoan, tk["id"]))
-        conn.execute("UPDATE hop_dong SET trang_thai='DaKetThuc' WHERE id=?", (hd_id,))
-        conn.execute("UPDATE can_ho SET trang_thai=? WHERE id=?", ("DangSuaChua" if can_sua_chua else "Trong", hd["can_ho_id"]))
-        conn.execute("""UPDATE khach_thue SET trang_thai='DaThue' WHERE id=? AND NOT EXISTS
-                        (SELECT 1 FROM hop_dong h WHERE h.khach_thue_id=khach_thue.id AND h.trang_thai='HieuLuc')""", (hd["khach_thue_id"],))
-        ghi_lich_su(conn, hd_id, "KetThuc", "HieuLuc", "DaKetThuc", ly_do.strip(), tk["id"],
-                    kt_cu=hd["ngay_ket_thuc"], kt_moi=nt.isoformat())
+        ghi_ket_thuc(conn, tk, hd, nt.isoformat(), ly_do.strip(), can_sua_chua, hoan)
         conn.execute("COMMIT")
     except sqlite3.IntegrityError as e:
         conn.execute("ROLLBACK")

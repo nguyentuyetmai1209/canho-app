@@ -8,6 +8,7 @@ Lệnh: flask --app app seed-demo   (hoặc flask --app app init-db để tạo 
 import hashlib
 import secrets
 import sqlite3
+from .services.chinh_sach import SO_THANG_COC   # chính sách: cọc 1 tháng cho mọi phòng (hợp đồng cũ giữ số liệu gốc)
 from datetime import date, datetime
 from pathlib import Path
 
@@ -90,12 +91,25 @@ def seed_pse(conn: sqlite3.Connection, duong_dan: Path | str | None = None) -> d
                                                       ma_nhan_vien) VALUES (?,?, 'QuanLy', ?,?,?,?)""",
                                                    (ten, pw, q["Mã tòa"], q["Tên mẫu"], q["Email demo"], q["Mã quản lý"])).lastrowid
                 them["quan_ly"] += 1
+        conn.execute("UPDATE tai_khoan SET chuc_vu='QuanLyToa' WHERE id IN (%s)" % ",".join("?" * len(ql)), list(ql.values()))
+
+        # ---------------- Tài khoản quản trị (mọi tòa) và nhân viên vận hành (tòa A) – không có trong tệp Excel
+        moi_toa = ",".join(sorted(t["Mã tòa"] for t in du["ToaNha"]))
+        for ten, cv, pv, ho_ten, ma_nv in (("admin", "QuanTri", moi_toa, "Quản trị hệ thống (demo)", "AD01"),
+                                           ("nv01", "NhanVien", "A", "Nhân viên vận hành tòa A (demo)", "NV01")):
+            r = conn.execute("SELECT id FROM tai_khoan WHERE ten_dang_nhap=?", (ten,)).fetchone()
+            if r:
+                conn.execute("UPDATE tai_khoan SET chuc_vu=?, pham_vi=? WHERE id=?", (cv, pv, r[0]))
+            else:
+                conn.execute("""INSERT INTO tai_khoan(ten_dang_nhap, mat_khau_ma_hoa, vai_tro, pham_vi, ho_ten, ma_nhan_vien, chuc_vu)
+                                VALUES (?,?, 'QuanLy', ?,?,?,?)""", (ten, pw, pv, ho_ten, ma_nv, cv))
+                them["tai_khoan"] += 1
 
         # ---------------- Loại phòng và 592 phòng
         loai = {}
         for lp in du["LoaiPhong"]:
             loai[lp["Mã loại"]] = lp
-            gia_tri = (lp["Mã tòa"], lp["Loại phòng"], lp["Diện tích (m²)"], int(lp["Giá tháng (VND)"]), int(lp["Số tháng cọc"]),
+            gia_tri = (lp["Mã tòa"], lp["Loại phòng"], lp["Diện tích (m²)"], int(lp["Giá tháng (VND)"]), SO_THANG_COC,
                        int(lp["Phòng từ số"]), int(lp["Đến số"]))
             if conn.execute("SELECT 1 FROM loai_phong WHERE ma=?", (lp["Mã loại"],)).fetchone():
                 conn.execute("UPDATE loai_phong SET toa_nha=?, ten=?, dien_tich=?, gia_thue=?, so_thang_coc=?, tu_so=?, den_so=? WHERE ma=?",
@@ -109,7 +123,7 @@ def seed_pse(conn: sqlite3.Connection, duong_dan: Path | str | None = None) -> d
             lp = loai[p["Mã loại"]]
             if p["Mã phòng"] in co_san:
                 conn.execute("""UPDATE can_ho SET dien_tich=?, gia_niem_yet=?, loai=?, ma_loai=?, so_thang_coc=? WHERE ma_can_ho=?""",
-                             (p["Diện tích (m²)"], int(p["Giá tháng (VND)"]), lp["Loại phòng"], p["Mã loại"], int(p["Số tháng cọc"]),
+                             (p["Diện tích (m²)"], int(p["Giá tháng (VND)"]), lp["Loại phòng"], p["Mã loại"], SO_THANG_COC,
                               p["Mã phòng"]))
                 continue
             conn.execute("""INSERT INTO can_ho(ma_can_ho, so_can_ho, toa_nha, tang, dien_tich, gia_niem_yet, trang_thai, loai, tien_nghi,
@@ -117,7 +131,7 @@ def seed_pse(conn: sqlite3.Connection, duong_dan: Path | str | None = None) -> d
                          (p["Mã phòng"], p["Mã phòng"].split("-", 1)[1], p["Mã tòa"], int(p["Tầng"]), p["Diện tích (m²)"],
                           int(p["Giá tháng (VND)"]), TT_PHONG[p["Trạng thái"]], lp["Loại phòng"], _tien_nghi(lp["Loại phòng"]),
                           f"{lp['Loại phòng']} {p['Diện tích (m²)']} m², tầng {int(p['Tầng'])}, phòng số {int(p['Số phòng trên tầng'])}.",
-                          p["Mã loại"], int(p["Số tháng cọc"])))
+                          p["Mã loại"], SO_THANG_COC))
             them["phong"] += 1
         phong = {r["ma_can_ho"]: dict(r) for r in conn.execute(
             "SELECT c.*, t.ten AS ten_toa, t.dia_chi AS dia_chi_toa FROM can_ho c JOIN toa_nha t ON t.ma=c.toa_nha")}
@@ -255,7 +269,7 @@ def _ma_tra_cuu(conn) -> str:
     return _sinh_ma(conn)
 
 
-# Ba hóa đơn demo kỳ 12/2026 (tiền phòng + tiền điện) cho ba hợp đồng đã ký trong bộ dữ liệu:
+# Ba hóa đơn demo kỳ 12/2026 (cùng công thức hoa_don_thang.tinh: tiền phòng theo ngày thuê + điện) cho ba hợp đồng đã ký trong bộ dữ liệu:
 # (hợp đồng, ngày lập/phát hành, hạn thanh toán, chỉ số đầu, chỉ số cuối, thanh toán (ngày, mã giao dịch) hoặc None)
 HOA_DON_DEMO = [
     ("HD01", "2026-12-01", "2026-12-05", 1250, 1310, ("2026-12-02", "DEMO-HDN-202612-A-0101")),   # đã thanh toán
@@ -274,28 +288,27 @@ def _hoa_don_demo(conn, ql) -> tuple[int, int]:
         ma = f"HDN-202612-{hd['ma_can_ho']}"
         if conn.execute("SELECT 1 FROM hoa_don WHERE ma_hoa_don=? OR (hop_dong_id=? AND ky='12/2026')", (ma, hd["id"])).fetchone():
             continue
-        kwh = cuoi - dau
-        tien_dien = kwh * DON_GIA_DIEN_MAC_DINH
+        from .services import hoa_don_thang
+        hd = dict(hd, phi=[dict(r) for r in conn.execute("SELECT loai, ten, don_gia FROM phi_hop_dong WHERE hop_dong_id=?", (hd["id"],))])
+        bt = hoa_don_thang.tinh(conn, hd, "12/2026", {"chi_so_dau": str(dau), "chi_so_cuoi": str(cuoi),
+                                                       "don_gia_dien": str(DON_GIA_DIEN_MAC_DINH)})
+        tong = bt["tong"]
         ql_id = next(v for k, v in ql.items() if conn.execute("SELECT pham_vi FROM tai_khoan WHERE id=?", (v,)).fetchone()[0] == hd["toa_nha"])
         hid = conn.execute("""INSERT INTO hoa_don(ma_hoa_don, hop_dong_id, ky, ngay_lap, han_thanh_toan, tong_tien, trang_thai_phat_hanh,
                               chi_so_dien_dau, chi_so_dien_cuoi, don_gia_dien, gia_thue_ap_dung, noi_dung_ck)
                               VALUES (?,?, '12/2026', ?,?,?, 'Nhap', ?,?,?,?,?)""",
-                           (ma, hd["id"], ngay, han, hd["gia_thue"] + tien_dien, dau, cuoi, DON_GIA_DIEN_MAC_DINH, hd["gia_thue"],
+                           (ma, hd["id"], ngay, han, tong, dau, cuoi, DON_GIA_DIEN_MAC_DINH, hd["gia_thue"],
                             f"PSE 202612 {hd['ma_can_ho'].replace('-', '')}")).lastrowid
-        conn.execute("INSERT INTO chi_tiet_hoa_don(hoa_don_id, khoan_muc, so_luong, don_gia, thanh_tien, mo_ta) VALUES (?, 'TienThue', 1, ?, ?, 'Tiền phòng')",
-                     (hid, hd["gia_thue"], hd["gia_thue"]))
-        conn.execute("INSERT INTO chi_tiet_hoa_don(hoa_don_id, khoan_muc, so_luong, don_gia, thanh_tien, mo_ta) VALUES (?, 'Dien', ?, ?, ?, ?)",
-                     (hid, kwh, DON_GIA_DIEN_MAC_DINH, tien_dien, f"Tiền điện ({cuoi:g} − {dau:g} kWh)"))
+        hoa_don_thang._ghi_dong(conn, hid, bt)
         conn.execute("UPDATE hoa_don SET trang_thai_phat_hanh='DaPhatHanh', ngay_phat_hanh=?, nguoi_phat_hanh=? WHERE id=?", (ngay, ql_id, hid))
         thong_bao.tao(conn, loai="HoaDon", khach_thue_id=hd["khach_thue_id"], hoa_don_id=hid, nguoi_nhan=hd["ho_ten"], dia_chi_nhan=hd["email"],
                       tieu_de=f"Hóa đơn {ma} kỳ 12/2026",
-                      noi_dung=f"Hóa đơn kỳ 12/2026: tổng phải trả {hd['gia_thue'] + tien_dien:,} đ, hạn thanh toán "
+                      noi_dung=f"Hóa đơn kỳ 12/2026: tổng phải trả {tong:,} đ, hạn thanh toán "
                                f"{date.fromisoformat(han):%d/%m/%Y}. Mở mục Hóa đơn và bấm “Thanh toán” để lấy mã QR.".replace(",", "."),
                       nguoi_tao=ql_id, thoi_diem=ngay + " 08:00:00")
         them += 1
         tb += 1
         if tt:
-            tong = hd["gia_thue"] + tien_dien
             conn.execute("""INSERT INTO thanh_toan(hoa_don_id, ngay_thanh_toan, so_tien, phuong_thuc, ghi_chu, nguoi_ghi_nhan, thoi_diem_ghi,
                             ma_giao_dich, nguon_xac_nhan) VALUES (?,?,?, 'ChuyenKhoan', 'Ghi nhận mẫu (QR demo) – dữ liệu demo', ?, ?, ?, 'MoPhongDemo')""",
                          (hid, tt[0], tong, ql_id, tt[0] + " 09:30:00", tt[1]))

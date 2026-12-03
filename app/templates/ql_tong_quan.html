@@ -2,10 +2,126 @@
 {% from "_macro.html" import nhan with context %}
 {% block title %}Tổng quan{% endblock %}
 {% block content %}
+{% set nv = chuc_vu_tk == 'NhanVien' %}
+{% set t = tq.the %}
 <div class="tieu-de-trang">
-  <div><h1>Xin chào, {{ g.tk.ten_dang_nhap }}</h1><div class="phu-de">Việc cần làm hôm nay, {{ ngay_hom_nay|ngay }} · tòa {{ g.tk.pham_vi.replace(',', ', ') }}</div></div>
-  <a class="nut phu" href="{{ url_for('quan_ly.dashboard') }}">Xem dashboard</a>
+  <div><h1>Xin chào, {{ g.tk.ho_ten or g.tk.ten_dang_nhap }}</h1>
+    <div class="phu-de">{{ CHUC_VU.get(chuc_vu_tk, '') }} · tòa {{ g.tk.pham_vi.replace(',', ', ') }} · hôm nay {{ ngay_hom_nay|ngay }}</div></div>
+  <a class="nut phu" href="{{ url_for('quan_ly.dashboard') }}">Dashboard báo cáo</a>
 </div>
+
+{# ---------- Thẻ số liệu ---------- #}
+<div class="tq-the">
+  <a class="tq-o mau-1" href="{{ url_for('quan_ly.dashboard') if nv else url_for('quan_ly.can_ho') }}">
+    <span class="tq-nhan">Căn hộ đang thuê</span><span class="tq-so">{{ t.dang_thue }}<small>/{{ t.tong_can }}</small></span>
+    <span class="tq-phu">Lấp đầy {{ t.lap_day|string|replace('.', ',') }}% · {{ t.trong }} căn trống</span></a>
+  <a class="tq-o mau-2" href="{{ url_for('quan_ly.dashboard') if nv else url_for('quan_ly.yeu_cau_thue') }}">
+    <span class="tq-nhan">Lịch xem chờ xử lý</span><span class="tq-so">{{ t.lich_cho }}</span>
+    <span class="tq-phu">chờ xác nhận hoặc đã hẹn</span></a>
+  <a class="tq-o mau-3" href="{{ url_for('repair.danh_sach') }}">
+    <span class="tq-nhan">Yêu cầu sửa chữa mở</span><span class="tq-so">{{ t.sua_chua_mo }}</span>
+    <span class="tq-phu">mới, đang xử lý, chờ xác nhận</span></a>
+  <a class="tq-o mau-4" href="{{ url_for('finance.danh_sach', loc='qua_han' if t.qua_han else '') }}">
+    <span class="tq-nhan">Công nợ chưa thu</span><span class="tq-so tq-tien">{{ t.cong_no|vnd }}</span>
+    <span class="tq-phu">{{ t.qua_han }} hóa đơn quá hạn</span></a>
+</div>
+
+<div class="tq-luoi">
+  {# ---------- Biểu đồ thực thu 12 tháng ---------- #}
+  <section class="the tq-bieu-do">
+    {% set m = tq.thang_nay - 1 %}
+    <div class="tq-dau-bd">
+      <div class="tq-thang">Tháng {{ tq.thang_nay }}</div>
+      <dl class="tq-so-sanh">
+        <div><dt>Năm {{ tq.nam - 1 }}</dt><dd>{{ tq.nam_truoc[m]|vnd }}</dd></div>
+        <div><dt>Năm {{ tq.nam }}</dt><dd><strong>{{ tq.nam_nay[m]|vnd }}</strong></dd></div>
+      </dl>
+    </div>
+    <div class="chu-giai"><span><i style="background:var(--bd-1)"></i>Thực thu {{ tq.nam }}</span><span><i style="background:var(--bd-2)"></i>Thực thu {{ tq.nam - 1 }}</span></div>
+    {% set W, H, L, R, T, B = 640, 230, 58, 14, 14, 28 %}
+    {% set max_v = [tq.nam_nay|max, tq.nam_truoc|max, 1]|max %}
+    {% set buoc = 10 ** ((max_v|int|string|length) - 1) %}
+    {% set tran = ((max_v / buoc)|round(0, 'ceil')) * buoc %}
+    {% set dx = (W - L - R) / 11 %}
+    {% macro duong(ds) %}{% for v in ds %}{{ 'M' if loop.first else 'L' }}{{ (L + dx * loop.index0)|round(1) }},{{ (H - B - (H - B - T) * v / tran)|round(1) }} {% endfor %}{% endmacro %}
+    <svg class="bieu-do" viewBox="0 0 {{ W }} {{ H }}" role="img" aria-label="Biểu đồ đường thực thu 12 tháng năm {{ tq.nam }} so với năm {{ tq.nam - 1 }}">
+      {% for i in range(5) %}{% set y = T + (H - B - T) * i / 4 %}
+        <line x1="{{ L }}" x2="{{ W - R }}" y1="{{ y }}" y2="{{ y }}" stroke="var(--luoi-bd)" stroke-width="1"/>
+        <text x="{{ L - 6 }}" y="{{ y + 4 }}" text-anchor="end" font-size="12" fill="var(--phu)">{{ ((tran * (4 - i) / 4 / 1000000)|round(1))|string|replace('.0', '')|replace('.', ',') }} tr</text>
+      {% endfor %}
+      <line x1="{{ L + dx * m }}" x2="{{ L + dx * m }}" y1="{{ T }}" y2="{{ H - B }}" stroke="var(--vien-dam)" stroke-dasharray="3 3"/>
+      <path d="{{ duong(tq.nam_truoc) }}" fill="none" stroke="var(--bd-2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="{{ duong(tq.nam_nay) }}" fill="none" stroke="var(--bd-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      {% for i in range(12) %}
+        <g class="diem"><title>Tháng {{ i + 1 }}: {{ tq.nam }} – {{ tq.nam_nay[i]|vnd }} · {{ tq.nam - 1 }} – {{ tq.nam_truoc[i]|vnd }}</title>
+          <rect x="{{ L + dx * i - dx / 2 }}" y="{{ T }}" width="{{ dx }}" height="{{ H - B - T }}" fill="transparent"/>
+          {% if i == m %}<circle cx="{{ L + dx * i }}" cy="{{ H - B - (H - B - T) * tq.nam_nay[i] / tran }}" r="5" fill="var(--bd-1)" stroke="var(--the)" stroke-width="2"/>{% endif %}
+        </g>
+        <text x="{{ L + dx * i }}" y="{{ H - 8 }}" text-anchor="middle" font-size="12" fill="{{ 'var(--chu)' if i == m else 'var(--phu)' }}">T{{ i + 1 }}</text>
+      {% endfor %}
+    </svg>
+    <details><summary class="nho">Xem dạng bảng</summary>
+      <table><thead><tr><th>Tháng</th><th class="so-tien">{{ tq.nam }}</th><th class="so-tien">{{ tq.nam - 1 }}</th></tr></thead>
+      <tbody>{% for i in range(12) %}<tr><td>{{ i + 1 }}</td><td class="so-tien">{{ tq.nam_nay[i]|vnd }}</td><td class="so-tien">{{ tq.nam_truoc[i]|vnd }}</td></tr>{% endfor %}</tbody></table>
+    </details>
+  </section>
+
+  {# ---------- Thông báo gần đây ---------- #}
+  <section class="the tq-thong-bao">
+    <div class="dau"><h2>Thông báo gần đây</h2><a class="nho" href="{{ url_for('quan_ly.thong_bao_ds') }}">Xem tất cả</a></div>
+    {% for b in tq.thong_bao %}
+      <article class="tq-tb {{ 'le' if loop.index is odd else 'chan' }}">
+        <div class="tq-tb-dau"><strong>{{ b.tieu_de }}</strong><span class="nhan tt">{{ b.thoi_diem|ngay(false) }}</span></div>
+        <p>{{ b.noi_dung|truncate(130) }}</p>
+        <div class="nho">{{ b.nguoi_nhan }} · {{ TRANG_THAI_GUI[b.trang_thai_gui] }}</div>
+      </article>
+    {% else %}<p class="nho">Chưa có thông báo nào.</p>{% endfor %}
+  </section>
+
+  {# ---------- Lịch tháng ---------- #}
+  {% set lc = tq.lich %}
+  <section class="the tq-lich">
+    <div class="dau"><a href="{{ url_for('auth.trang_chu', thang=lc.truoc) }}" aria-label="Tháng trước">‹</a>
+      <h2>Tháng {{ lc.thang }}/{{ lc.nam }}</h2>
+      <a href="{{ url_for('auth.trang_chu', thang=lc.sau) }}" aria-label="Tháng sau">›</a></div>
+    <table class="lich"><thead><tr>{% for d in ['T2','T3','T4','T5','T6','T7','CN'] %}<th>{{ d }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for tuan in lc.tuan %}<tr>{% for ngay in tuan %}
+        {% set sk = lc.su_kien.get(ngay, []) %}
+        <td class="{{ 'rong' if not ngay }} {{ 'hom-nay' if lc.la_hom_nay and ngay == lc.ngay }} {{ 'co-viec' if sk }}"
+            {% if sk %}title="{% for s in sk %}{{ s.chu }}{{ '\n' if not loop.last }}{% endfor %}"{% endif %}>
+          {% if ngay %}<span>{{ ngay }}</span>{% if sk %}<i class="cham {{ 'han' if sk|selectattr('loai', 'equalto', 'han')|list else 'xem' }}"></i>{% endif %}{% endif %}</td>
+      {% endfor %}</tr>{% endfor %}</tbody></table>
+    <div class="chu-giai nho"><span><i style="background:var(--chinh)"></i>Lịch xem</span><span><i style="background:var(--cho)"></i>Hạn thanh toán</span></div>
+    {% set ds_sk = lc.su_kien.items()|sort %}
+    {% if ds_sk %}<ul class="tq-sk">{% for ngay, sk in ds_sk %}{% for s in sk %}
+      <li><span class="ngay">{{ ngay }}/{{ lc.thang }}</span>
+        {% if s.loai == 'xem' and not nv %}<a href="{{ url_for('quan_ly.chi_tiet_yeu_cau', yc_id=s.id) }}">{{ s.chu }}</a>
+        {% elif s.loai == 'han' %}<a href="{{ url_for('finance.chi_tiet', hd_id=s.id) }}">{{ s.chu }}</a>{% else %}{{ s.chu }}{% endif %}</li>
+    {% endfor %}{% endfor %}</ul>{% else %}<p class="nho">Không có lịch hẹn hay hạn thanh toán trong tháng.</p>{% endif %}
+  </section>
+</div>
+
+{# ---------- Cảnh báo tự động ---------- #}
+{% if canh_bao %}
+<section class="the canh-bao" aria-labelledby="cb-tieu-de">
+  <div class="dau"><h2 id="cb-tieu-de">Cảnh báo tự động</h2>
+    <span class="nho">{% for m in ['NghiemTrong','ChuY','ThongTin'] %}{% set n = canh_bao|selectattr('muc','equalto',m)|map(attribute='so')|sum %}{% if n %}<span class="cb-dem cb-{{ m }}">{{ n }} {{ MUC_CB[m]|lower }}</span>{% endif %}{% endfor %}</span></div>
+  <div class="cb-luoi">
+  {% for n in canh_bao %}
+    {% set cho_phep = not nv or n.link[0].split('.')[0] in ('finance', 'repair') %}
+    <div class="cb-nhom cb-{{ n.muc }}">
+      <div class="cb-dau"><span class="cb-muc" aria-hidden="true">{{ {'NghiemTrong': '!', 'ChuY': '▲', 'ThongTin': 'i'}[n.muc] }}</span>
+        <strong>{{ n.tieu_de }}</strong><span class="cb-so">{{ n.so }}</span></div>
+      <span class="sr-only">Mức: {{ MUC_CB[n.muc] }}.</span>
+      <ul>{% for x in n.ds %}<li>{% if cho_phep %}<a href="{{ url_for(x.url[0], **x.url[1]) }}">{{ x.chu[0] }}</a>{% else %}{{ x.chu[0] }}{% endif %}<span>{{ x.chu[1] }}</span></li>{% endfor %}</ul>
+      <div class="nho">{{ n.mo_ta }}{% if cho_phep %} · <a href="{{ url_for(n.link[0], **n.link[1]) }}">Xem tất cả{% if n.so > 5 %} ({{ n.so }}){% endif %} →</a>{% endif %}</div>
+    </div>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<h2>Việc cần làm</h2>
 {% macro khoi(tieu_de, ds, link, chu_link, rong) %}
 <section class="the">
   <div class="dau"><h2>{{ tieu_de }}</h2><span class="nhan {{ 'cho' if ds else 'tot' }}">{{ ds|length }}</span></div>
@@ -14,6 +130,7 @@
 </section>
 {% endmacro %}
 <div class="viec">
+  {% if not nv %}
   {% call khoi('Lịch xem sắp tới', viec.hen_xem, url_for('quan_ly.yeu_cau_thue'), 'Tất cả yêu cầu thuê căn', 'Không có lịch xem chờ xử lý.') %}
     {% for y in viec.hen_xem[:5] %}<li><a href="{{ url_for('quan_ly.chi_tiet_yeu_cau', yc_id=y.id) }}">{{ y.ma_can_ho }} · {{ y.ho_ten }}</a>
       <span>{{ (y.lich_hen or y.thoi_gian_muon)|ngay }} {{ nhan(y.trang_thai, 'Chờ xác nhận' if y.trang_thai == 'ChoXacNhan' else 'Đã hẹn') }}</span></li>{% endfor %}
@@ -24,6 +141,7 @@
   {% call khoi('Hợp đồng sắp hết hạn (60 ngày)', viec.sap_het_han, url_for('quan_ly.hop_dong', trang_thai='HieuLuc'), 'Hợp đồng đang hiệu lực', 'Không có hợp đồng sắp hết hạn.') %}
     {% for h in viec.sap_het_han[:5] %}<li><a href="{{ url_for('quan_ly.chi_tiet_hop_dong', hd_id=h.id) }}">{{ h.ma_hop_dong }} · {{ h.ma_can_ho }}</a><span>hết hạn {{ h.ngay_ket_thuc|ngay }}</span></li>{% endfor %}
   {% endcall %}
+  {% endif %}
   {% call khoi('Hóa đơn quá hạn', viec.qua_han, url_for('finance.danh_sach', loc='qua_han'), 'Danh sách hóa đơn quá hạn', 'Không có hóa đơn quá hạn.') %}
     {% for h in viec.qua_han[:5] %}<li><a href="{{ url_for('finance.chi_tiet', hd_id=h.id) }}">{{ h.ma_hoa_don }}</a><span>còn {{ h.cong_no|vnd }} · hạn {{ h.han_thanh_toan|ngay }}</span></li>{% endfor %}
   {% endcall %}

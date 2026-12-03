@@ -28,33 +28,36 @@
 
 <div style="margin-top:16px">
   <section class="the">
-    <h2>Hóa đơn phát hành và tiền thực thu – 6 tháng đến {{ d.chuoi[-1].ky }}</h2>
-    <div class="chu-giai"><span><i style="background:#257de0"></i>Hóa đơn (theo kỳ)</span><span><i style="background:#f47230"></i>Thực thu (theo tháng thanh toán)</span></div>
+    <h2>Doanh thu dự kiến và thực tế – 6 tháng đến {{ d.pt.chuoi[-1].ky }}</h2>
+    {% set SERIES = [('du_kien', 'Dự kiến (tiền thuê theo hợp đồng)', '#00b894'), ('hoa_don', 'Hóa đơn phát hành (theo kỳ)', '#257de0'), ('thuc_thu', 'Thực thu (theo ngày thanh toán)', '#f47230')] %}
+    <div class="chu-giai">{% for k, chu, mau in SERIES %}<span><i style="background:{{ mau }}"></i>{{ chu }}</span>{% endfor %}</div>
     {% set W, H, L, B, T = 640, 250, 70, 30, 12 %}
-    {% set max_v = [d.chuoi|map(attribute='hoa_don')|max, d.chuoi|map(attribute='thuc_thu')|max, 1]|max %}
+    {% set max_v = [d.pt.chuoi|map(attribute='du_kien')|max, d.pt.chuoi|map(attribute='hoa_don')|max, d.pt.chuoi|map(attribute='thuc_thu')|max, 1]|max %}
     {% set buoc = 10 ** ((max_v|string|length) - 1) %}
     {% set tran = ((max_v / buoc)|round(0, 'ceil')) * buoc %}
-    {% set cot_w = (W - L - 8) / 6 %}
-    <svg class="bieu-do" viewBox="0 0 {{ W }} {{ H }}" role="img" aria-label="Biểu đồ cột hóa đơn và thực thu 6 tháng">
+    {% set cot_w = (W - L - 8) / 6 %}{% set bw = 14 %}
+    <svg class="bieu-do" viewBox="0 0 {{ W }} {{ H }}" role="img" aria-label="Biểu đồ cột doanh thu dự kiến, hóa đơn và thực thu 6 tháng">
       {% for i in range(5) %}{% set y = T + (H - B - T) * i / 4 %}
         <line x1="{{ L }}" x2="{{ W - 8 }}" y1="{{ y }}" y2="{{ y }}" stroke="#e3e9e9" stroke-width="1"/>
         <text x="{{ L - 6 }}" y="{{ y + 4 }}" text-anchor="end" font-size="13" fill="#5b6b6b">{{ ((tran * (4 - i) / 4 / 1000000)|round(1))|string|replace('.0', '')|replace('.', ',') }} tr</text>
       {% endfor %}
       <line x1="{{ L }}" x2="{{ W - 8 }}" y1="{{ H - B }}" y2="{{ H - B }}" stroke="#b9c9c7"/>
-      {% for p in d.chuoi %}
+      {% for p in d.pt.chuoi %}
         {% set x0 = L + cot_w * loop.index0 + cot_w / 2 %}
-        {% set h1 = (H - B - T) * p.hoa_don / tran %}{% set h2 = (H - B - T) * p.thuc_thu / tran %}
-        <g class="cot"><title>Kỳ {{ p.ky }}: hóa đơn {{ p.hoa_don|vnd }}</title>
-          <path d="M{{ x0 - 23 }},{{ H - B }} V{{ H - B - h1 + ([h1, 4]|min) }} q0,-{{ [h1, 4]|min }} {{ [h1, 4]|min }},-{{ [h1, 4]|min }} H{{ x0 - 5 }} q{{ [h1, 4]|min }},0 {{ [h1, 4]|min }},{{ [h1, 4]|min }} V{{ H - B }} Z" fill="#257de0"/></g>
-        <g class="cot"><title>Tháng {{ p.ky }}: thực thu {{ p.thuc_thu|vnd }}</title>
-          <path d="M{{ x0 + 1 }},{{ H - B }} V{{ H - B - h2 + ([h2, 4]|min) }} q0,-{{ [h2, 4]|min }} {{ [h2, 4]|min }},-{{ [h2, 4]|min }} H{{ x0 + 19 }} q{{ [h2, 4]|min }},0 {{ [h2, 4]|min }},{{ [h2, 4]|min }} V{{ H - B }} Z" fill="#f47230"/></g>
-        <text x="{{ x0 - 2 }}" y="{{ H - 9 }}" text-anchor="middle" font-size="13" fill="#5b6b6b">{{ p.ky }}</text>
+        {% for k, chu, mau in SERIES %}{% set h = (H - B - T) * p[k] / tran %}{% set r = [h, 4]|min %}{% set x = x0 - 1.5 * bw - 2 + loop.index0 * (bw + 2) %}
+        <g class="cot"><title>{{ p.ky }} – {{ chu }}: {{ p[k]|vnd }}</title>
+          {% if h > 0 %}<path d="M{{ x }},{{ H - B }} V{{ H - B - h + r }} q0,-{{ r }} {{ r }},-{{ r }} H{{ x + bw - r }} q{{ r }},0 {{ r }},{{ r }} V{{ H - B }} Z" fill="{{ mau }}"/>{% endif %}
+          <rect x="{{ x - 1 }}" y="{{ T }}" width="{{ bw + 2 }}" height="{{ H - B - T }}" fill="transparent"/></g>
+        {% endfor %}
+        <text x="{{ x0 }}" y="{{ H - 9 }}" text-anchor="middle" font-size="13" fill="#5b6b6b">{{ p.ky }}</text>
       {% endfor %}
     </svg>
     <details><summary class="nho">Xem dạng bảng</summary>
-      <table><thead><tr><th>Tháng</th><th class="so-tien">Hóa đơn (kỳ)</th><th class="so-tien">Thực thu (tháng)</th></tr></thead>
-      <tbody>{% for p in d.chuoi %}<tr><td>{{ p.ky }}</td><td class="so-tien">{{ p.hoa_don|vnd }}</td><td class="so-tien">{{ p.thuc_thu|vnd }}</td></tr>{% endfor %}</tbody></table>
+      <div class="cuon"><table><thead><tr><th>Tháng</th><th class="so-tien">Dự kiến</th><th class="so-tien">Hóa đơn</th><th class="so-tien">Thực thu</th><th class="so-tien">Thực thu / dự kiến</th></tr></thead>
+      <tbody>{% for p in d.pt.chuoi %}<tr><td>{{ p.ky }}</td><td class="so-tien">{{ p.du_kien|vnd }}</td><td class="so-tien">{{ p.hoa_don|vnd }}</td><td class="so-tien">{{ p.thuc_thu|vnd }}</td>
+        <td class="so-tien">{{ ((p.thuc_thu * 100 / p.du_kien)|round(0)|int ~ '%') if p.du_kien else '—' }}</td></tr>{% endfor %}</tbody></table></div>
     </details>
+    <p class="nho">Dự kiến = giá thuê × số ngày hợp đồng có hiệu lực trong tháng (chưa gồm điện nước). Hóa đơn gồm cả điện, nước, dịch vụ nên có thể cao hơn dự kiến.</p>
   </section>
   <section class="the">
     <h2>Trạng thái căn hộ – hiện tại</h2>
@@ -73,6 +76,42 @@
     {% else %}{{ trong_rong('▣', 'Chưa có căn hộ.') }}{% endif %}
   </section>
 </div>
+
+<section class="the">
+  <h2>So sánh hiệu quả giữa các tòa – kỳ {{ d.ky }}</h2>
+  <div class="cuon"><table class="the-bang so-sanh-toa">
+    <thead><tr><th>Tòa</th><th>Lấp đầy</th><th class="so-tien">Dự kiến</th><th class="so-tien">Hóa đơn</th><th class="so-tien">Thực thu</th>
+      <th class="so-tien">Thu / dự kiến</th><th class="so-tien">Công nợ</th><th class="so-tien">Chi sửa chữa</th><th class="so-tien">Thu / căn thuê</th></tr></thead>
+    <tbody>{% for t in d.pt.so_sanh %}
+      <tr><td data-nhan="Tòa"><strong>Tòa {{ t.toa }}</strong></td>
+        <td data-nhan="Lấp đầy"><div class="thanh-ty-le" role="img" aria-label="Lấp đầy {{ t.lap_day }}% trên thang 0–100%"><span style="width:{{ [t.lap_day, 1.5 if t.lap_day > 0 else 0]|max }}%"></span></div>
+          <span class="nho">{{ t.lap_day|string|replace('.', ',') }}% · {{ t.dang_thue }}/{{ t.tong_can }}</span></td>
+        <td data-nhan="Dự kiến" class="so-tien">{{ t.du_kien|vnd }}</td><td data-nhan="Hóa đơn" class="so-tien">{{ t.hoa_don|vnd }}</td>
+        <td data-nhan="Thực thu" class="so-tien">{{ t.thuc_thu|vnd }}</td>
+        <td data-nhan="Thu / dự kiến" class="so-tien">{{ (t.ty_le_thu ~ '%') if t.ty_le_thu is not none else '—' }}</td>
+        <td data-nhan="Công nợ" class="so-tien">{{ t.cong_no|vnd }}{% if t.qua_han %} <span class="nhan xau">{{ t.qua_han }} quá hạn</span>{% endif %}</td>
+        <td data-nhan="Chi sửa chữa" class="so-tien">{{ t.chi_sua_chua|vnd }}</td><td data-nhan="Thu / căn thuê" class="so-tien">{{ t.thu_moi_can|vnd }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="the">
+  <h2>Dòng tiền thu – chi – 6 tháng đến {{ d.pt.chuoi[-1].ky }} <span class="nhan {{ 'tot' if d.pt.tong.dong_tien >= 0 else 'xau' }}">Ròng {{ d.pt.tong.dong_tien|vnd }}</span></h2>
+  {% set max_dt = [d.pt.chuoi|map(attribute='dong_tien')|map('abs')|max, 1]|max %}
+  <div class="cuon"><table class="the-bang">
+    <thead><tr><th>Tháng</th><th class="so-tien">Thu tiền thuê</th><th class="so-tien">Thu cọc</th><th class="so-tien">Chi sửa chữa (chủ nhà)</th><th class="so-tien">Hoàn cọc</th><th>Dòng tiền ròng</th></tr></thead>
+    <tbody>{% for p in d.pt.chuoi %}
+      <tr><td data-nhan="Tháng">{{ p.ky }}</td><td data-nhan="Thu tiền thuê" class="so-tien">{{ p.thuc_thu|vnd }}</td><td data-nhan="Thu cọc" class="so-tien">{{ p.thu_coc|vnd }}</td>
+        <td data-nhan="Chi sửa chữa" class="so-tien">{{ ('−' ~ (p.chi_sua_chua|vnd)) if p.chi_sua_chua else '0 đ' }}</td>
+        <td data-nhan="Hoàn cọc" class="so-tien">{{ ('−' ~ (p.hoan_coc|vnd)) if p.hoan_coc else '0 đ' }}</td>
+        <td data-nhan="Dòng tiền ròng"><div class="dong-tien"><span class="{{ 'duong' if p.dong_tien >= 0 else 'am' }}" style="width:{{ (p.dong_tien|abs * 100 / max_dt)|round(1) }}%"></span></div>
+          <strong class="{{ 'mau-ok' if p.dong_tien > 0 else ('mau-no' if p.dong_tien < 0) }}">{{ p.dong_tien|vnd }}</strong></td></tr>
+    {% endfor %}</tbody>
+    <tfoot><tr><th>Tổng</th><th class="so-tien">{{ d.pt.tong.thuc_thu|vnd }}</th><th class="so-tien">{{ d.pt.tong.thu_coc|vnd }}</th>
+      <th class="so-tien">{{ d.pt.tong.chi_sua_chua|vnd }}</th><th class="so-tien">{{ d.pt.tong.hoan_coc|vnd }}</th><th>{{ d.pt.tong.dong_tien|vnd }}</th></tr></tfoot>
+  </table></div>
+  <p class="nho">Thu tiền thuê không gồm khoản cấn trừ vào tiền cọc khi trả phòng. Chi sửa chữa tính vào tháng ghi kết quả xử lý, chỉ phần chủ nhà chịu.</p>
+</section>
 
 <section class="the">
   <h2>Công nợ chưa thu – tất cả kỳ, tính đến hôm nay <span class="nhan {{ 'xau' if d.cong_no_tong else 'tot' }}">{{ d.cong_no_tong|vnd }}</span></h2>

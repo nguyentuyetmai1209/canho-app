@@ -46,7 +46,7 @@
     <thead><tr><th>Lần</th><th>Ngày</th><th>Hình thức</th><th class="so-tien">Số tiền</th><th>Mã giao dịch / nguồn xác nhận</th><th>Ghi chú</th></tr></thead>
     <tbody>
     {% for t in ct.thanh_toan %}
-      <tr><td data-nhan="Lần">{{ loop.index }}</td><td data-nhan="Ngày">{{ t.ngay_thanh_toan|ngay }}<div class="nho">ghi {{ t.thoi_diem_ghi|ngay }}</div></td><td data-nhan="Hình thức">{{ PHUONG_THUC[t.phuong_thuc] }}</td><td data-nhan="Số tiền" class="so-tien">{{ t.so_tien|vnd }}</td>
+      <tr><td data-nhan="Lần">{{ loop.index }}</td><td data-nhan="Ngày">{{ t.ngay_thanh_toan|ngay }}<div class="nho">ghi {{ t.thoi_diem_ghi|ngay }}</div></td><td data-nhan="Hình thức">{{ TEN_PHUONG_THUC.get(t.phuong_thuc, t.phuong_thuc) }}</td><td data-nhan="Số tiền" class="so-tien">{{ t.so_tien|vnd }}</td>
         <td data-nhan="Mã giao dịch">{{ t.ma_giao_dich or '—' }}{% if t.nguon_xac_nhan %}<div class="nho">{{ NGUON_XAC_NHAN[t.nguon_xac_nhan] }}</div>{% endif %}</td><td data-nhan="Ghi chú">{{ t.ghi_chu or '' }}</td></tr>
     {% else %}
       <tr><td colspan="6" class="nho">Chưa có lần thanh toán nào được xác nhận.</td></tr>

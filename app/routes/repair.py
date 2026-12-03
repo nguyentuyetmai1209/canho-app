@@ -26,7 +26,14 @@ def _can_ho_cua_toi(conn):
 def danh_sach():
     a = request.args
     ds = repair.danh_sach(get_db(), g.tk, a.get("trang_thai", ""), a.get("can_ho", type=int), a.get("uu_tien", ""))
-    return render_template("sc_ds.html", ds=ds, loc=a, can_ho=_can_ho_cua_toi(get_db()))
+    tu_khoa = a.get("q", "").strip().lower()
+    if tu_khoa:
+        ds = [y for y in ds if tu_khoa in " ".join(str(y[k] or "") for k in ("ma_yeu_cau", "tieu_de", "ma_can_ho", "ho_ten",
+                                                                            "nguoi_thuc_hien_sua")).lower()]
+    # Bảng Kanban cho người quản lý / nhân viên; khách thuê xem dạng danh sách
+    xem = a.get("xem") or ("bang" if g.tk["vai_tro"] == "QuanLy" else "ds")
+    cot = [(ten, [y for y in ds if y["trang_thai"] in tt]) for ten, tt in repair.COT_KANBAN]
+    return render_template("sc_ds.html", ds=ds, loc=a, can_ho=_can_ho_cua_toi(get_db()), xem=xem, cot=cot)
 
 
 @bp.route("/moi", methods=("GET", "POST"))
@@ -76,9 +83,9 @@ def tao_moi():
 @bp.route("/<int:yc_id>")
 @can_dang_nhap
 def chi_tiet(yc_id):
-    yc = repair.lay_yeu_cau(get_db(), g.tk, yc_id)
-    buoc = [moi for (cu, moi), (vai_tro, _) in repair.CHUYEN.items() if cu == yc["trang_thai"] and vai_tro == g.tk["vai_tro"]]
-    return render_template("sc_ct.html", yc=yc, buoc=buoc)
+    conn = get_db()
+    yc = repair.lay_yeu_cau(conn, g.tk, yc_id)
+    return render_template("sc_ct.html", yc=yc, buoc=repair.buoc_tiep(conn, g.tk, yc), con_hd=repair.con_hop_dong(conn, yc))
 
 
 @bp.route("/<int:yc_id>/anh/<int:anh_id>")

@@ -6,6 +6,13 @@ from . import KhongCoQuyen
 QUAN_LY = "QuanLy"
 KHACH_THUE = "KhachThue"
 
+# Tài khoản nội bộ (vai_tro = QuanLy) chia ba chức vụ – RBAC:
+#   QuanTri   (Admin)            : mọi tòa; thêm quản trị tài khoản và xem nhật ký thao tác.
+#   QuanLyToa (Property Manager) : tòa được cấp; toàn bộ nghiệp vụ thuê – hợp đồng – tài chính – sửa chữa.
+#   NhanVien  (Staff)            : tòa được cấp; chỉ điện nước, hóa đơn, thanh toán, sửa chữa, thông báo.
+QUAN_TRI, QUAN_LY_TOA, NHAN_VIEN = "QuanTri", "QuanLyToa", "NhanVien"
+CHUC_VU = {QUAN_TRI: "Quản trị hệ thống", QUAN_LY_TOA: "Quản lý tòa", NHAN_VIEN: "Nhân viên"}
+
 
 def la_quan_ly(tk) -> bool:
     return tk is not None and tk["vai_tro"] == QUAN_LY
@@ -13,6 +20,28 @@ def la_quan_ly(tk) -> bool:
 
 def la_khach(tk) -> bool:
     return tk is not None and tk["vai_tro"] == KHACH_THUE
+
+
+def chuc_vu(tk) -> str | None:
+    if not la_quan_ly(tk):
+        return None
+    try:
+        return tk["chuc_vu"] or QUAN_LY_TOA
+    except (IndexError, KeyError):                 # CSDL cũ chưa có cột chức vụ
+        return QUAN_LY_TOA
+
+
+def la_quan_tri(tk) -> bool:
+    return chuc_vu(tk) == QUAN_TRI
+
+
+def la_nhan_vien(tk) -> bool:
+    return chuc_vu(tk) == NHAN_VIEN
+
+
+def yeu_cau_quan_tri(tk) -> None:
+    if not la_quan_tri(tk):
+        raise KhongCoQuyen("Chức năng chỉ dành cho quản trị hệ thống")
 
 
 def ds_toa(tk) -> list:

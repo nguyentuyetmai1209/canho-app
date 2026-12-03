@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_macro.html" import trong_rong with context %}
+{% block title %}Lịch sử dữ liệu{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('quan_tri.nhat_ky_ds') }}">← Nhật ký thao tác</a></p>
+<div class="tieu-de-trang"><div><h1>Lịch sử dữ liệu trước / sau</h1>
+  <div class="phu-de">Mỗi lần thêm, sửa, xóa trên bảng nghiệp vụ được ghi lại toàn bộ giá trị trước và sau, kèm tài khoản và mã request.
+    Mật khẩu, mã truy cập hồ sơ và mã tra cứu không được lưu. Bảng chỉ thêm – CSDL chặn sửa, xóa.</div></div></div>
+
+{% if d.nhat_ky %}{% set n = d.nhat_ky %}
+<div class="thong-bao tin">Request <code>{{ loc.ma_yeu_cau }}</code>: <strong>{{ n.hanh_dong }}</strong> bởi {{ n.ten_dang_nhap }} lúc {{ n.thoi_diem|ngay }}{% if n.doi_tuong %} · {{ n.doi_tuong }} #{{ n.doi_tuong_id }}{% endif %}.</div>
+{% endif %}
+
+<form class="loc" method="get">
+  <div><label for="bang">Bảng</label><select id="bang" name="bang"><option value="">Tất cả</option>{% for k, v in TEN_BANG.items() %}<option value="{{ k }}" {{ 'selected' if loc.bang == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div><label for="ban_ghi_id">Mã bản ghi</label><input id="ban_ghi_id" name="ban_ghi_id" inputmode="numeric" value="{{ loc.ban_ghi_id }}"></div>
+  <div><label for="ma_yeu_cau">Mã request</label><input id="ma_yeu_cau" name="ma_yeu_cau" value="{{ loc.ma_yeu_cau }}"></div>
+  <button class="chinh">Lọc</button>
+</form>
+<p class="nho">{{ d.tong }} thay đổi · trang {{ d.trang }}/{{ d.so_trang }}</p>
+
+{% for r in d.ds %}
+<div class="the ls-the">
+  <div class="dau"><h2><span class="nhan {{ {'Them': 'tot', 'Sua': 'cho', 'Xoa': 'xau'}[r.thao_tac] }}">{{ THAO_TAC[r.thao_tac] }}</span>
+      {{ TEN_BANG.get(r.bang, r.bang) }} <a href="{{ url_for('quan_tri.lich_su_du_lieu', bang=r.bang, ban_ghi_id=r.ban_ghi_id) }}">#{{ r.ban_ghi_id }}</a></h2>
+    <span class="nho">{{ r.thoi_diem|ngay }} · {{ r.ten_dang_nhap or 'hệ thống' }}{% if r.ma_yeu_cau %} · <a href="{{ url_for('quan_tri.lich_su_du_lieu', ma_yeu_cau=r.ma_yeu_cau) }}">request {{ r.ma_yeu_cau[:8] }}</a>{% endif %}</span></div>
+  <div class="cuon"><table class="ls-bang">
+    <thead><tr><th>Trường</th>{% if r.thao_tac != 'Them' %}<th>Trước</th>{% endif %}{% if r.thao_tac != 'Xoa' %}<th>Sau</th>{% endif %}</tr></thead>
+    <tbody>{% for k, truoc, sau in r.truong %}
+      <tr><th scope="row"><code>{{ k }}</code></th>
+        {% if r.thao_tac != 'Them' %}<td class="{{ 'ls-cu' if r.thao_tac == 'Sua' }}">{{ '∅' if truoc is none else truoc }}</td>{% endif %}
+        {% if r.thao_tac != 'Xoa' %}<td class="{{ 'ls-moi' if r.thao_tac == 'Sua' }}">{{ '∅' if sau is none else sau }}</td>{% endif %}</tr>
+    {% endfor %}</tbody>
+  </table></div>
+</div>
+{% else %}<div class="the">{{ trong_rong('☰', 'Chưa có thay đổi dữ liệu phù hợp.') }}</div>{% endfor %}
+
+{% if d.so_trang > 1 %}
+<nav class="phan-trang" aria-label="Phân trang">
+  {% if d.trang > 1 %}<a href="{{ trang_url(d.trang - 1) }}">← Trước</a>{% endif %}
+  {% for p in range([1, d.trang - 2]|max, [d.so_trang, d.trang + 2]|min + 1) %}
+    {% if p == d.trang %}<span class="dang" aria-current="page">{{ p }}</span>{% else %}<a href="{{ trang_url(p) }}">{{ p }}</a>{% endif %}
+  {% endfor %}
+  {% if d.trang < d.so_trang %}<a href="{{ trang_url(d.trang + 1) }}">Sau →</a>{% endif %}
+</nav>{% endif %}
+{% endblock %}

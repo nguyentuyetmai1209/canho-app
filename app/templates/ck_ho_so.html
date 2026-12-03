@@ -50,7 +50,7 @@
       <div class="hang">
         {{ truong('so_nguoi_o', 'Số người ở', loi, f.get('so_nguoi_o'), kieu='number', bat_buoc=true, thuoc_tinh='min="1" max="10"') }}
         {{ truong('ngay_bat_dau', 'Ngày bắt đầu thuê', loi, f.get('ngay_bat_dau'), kieu='date', bat_buoc=true, thuoc_tinh='min="' ~ ngay_hom_nay ~ '"') }}
-        {{ truong('thoi_han_thang', 'Thời hạn (tháng)', loi, f.get('thoi_han_thang') or 12, kieu='number', bat_buoc=true, thuoc_tinh='min="1" max="60"') }}
+        {{ truong('thoi_han_thang', 'Thời hạn (tháng)', loi, f.get('thoi_han_thang') or 12, kieu='number', bat_buoc=true, goi_y='Tối thiểu ' ~ chinh_sach.THOI_HAN_TOI_THIEU_THANG ~ ' tháng', thuoc_tinh='min="' ~ chinh_sach.THOI_HAN_TOI_THIEU_THANG ~ '" max="' ~ chinh_sach.THOI_HAN_TOI_DA_THANG ~ '"') }}
       </div>
       <button class="chinh" style="width:100%;margin-top:16px">Lưu và xem lại → đọc điều khoản</button>
       <p class="nho" style="margin-top:8px">Dữ liệu chỉ dùng cho hợp đồng thuê. Bước sau bạn xem lại toàn bộ thông tin và điều khoản trước khi xác nhận.</p>

@@ -4,7 +4,7 @@
 {% block content %}
 <p><a href="{{ url_for('finance.danh_sach') }}">← Hóa đơn</a></p>
 <div class="tieu-de-trang"><div><h1>{{ 'Sửa hóa đơn nháp ' ~ nhap.ma_hoa_don if nhap else 'Lập hóa đơn tháng' }}</h1>
-  <div class="phu-de">Tiền phòng theo hợp đồng đang hiệu lực + tiền điện theo chỉ số. Lưu nháp để kiểm tra, rồi phát hành để gửi khách.</div></div></div>
+  <div class="phu-de">Tiền phòng và phí dịch vụ theo số ngày thuê thực tế trong kỳ + điện, nước theo chỉ số – cùng công thức với luồng điện nước. Lưu nháp để kiểm tra, rồi phát hành để gửi khách.</div></div></div>
 {% if not ds_hd %}<div class="thong-bao canh-bao">Chưa có khách đang thuê trong tòa bạn quản lý.</div>{% endif %}
 <div class="luoi-2">
 <div class="the">
@@ -22,6 +22,10 @@
     {{ truong('chi_so_dau', 'Chỉ số điện đầu kỳ (kWh)', loi, f.get('chi_so_dau'), bat_buoc=true, thuoc_tinh='inputmode="decimal"') }}
     {{ truong('chi_so_cuoi', 'Chỉ số điện cuối kỳ (kWh)', loi, f.get('chi_so_cuoi'), bat_buoc=true, thuoc_tinh='inputmode="decimal"') }}
   </div>
+  {% if co_nuoc %}<div class="hang">
+    {{ truong('chi_so_nuoc_dau', 'Chỉ số nước đầu kỳ (m³)', loi, f.get('chi_so_nuoc_dau'), bat_buoc=true, thuoc_tinh='inputmode="decimal"') }}
+    {{ truong('chi_so_nuoc_cuoi', 'Chỉ số nước cuối kỳ (m³)', loi, f.get('chi_so_nuoc_cuoi'), bat_buoc=true, thuoc_tinh='inputmode="decimal"') }}
+  </div>{% endif %}
   <div class="hang">
     {{ truong('don_gia_dien', 'Đơn giá điện (đ/kWh)', loi, f.get('don_gia_dien'), bat_buoc=true, thuoc_tinh='inputmode="numeric"') }}
     {{ truong('han_thanh_toan', 'Hạn thanh toán', loi, f.get('han_thanh_toan'), kieu='date', bat_buoc=true) }}
@@ -39,14 +43,17 @@
     <tbody>
       <tr><td>Mã hóa đơn</td><td class="so-tien">{{ bang.ma_hoa_don }}</td></tr>
       <tr><td>Kỳ · phòng</td><td class="so-tien">{{ bang.ky }} · {{ bang.hop_dong.ma_can_ho }}</td></tr>
-      <tr><td>Tiền phòng (theo hợp đồng {{ bang.hop_dong.ma_hop_dong }})</td><td class="so-tien">{{ bang.tien_phong|vnd }}</td></tr>
+      <tr><td>Ngày thuê trong kỳ</td><td class="so-tien">{{ bang.tu_ngay|ngay(false) }} – {{ bang.den_ngay|ngay(false) }} · {{ bang.so_ngay_thue }}/{{ bang.so_ngay_thang }} ngày</td></tr>
+      <tr><td>Tiền phòng = {{ bang.gia_thue|vnd }}{% if not bang.du_thang %} × {{ bang.so_ngay_thue }}/{{ bang.so_ngay_thang }}{% endif %} (hợp đồng {{ bang.hop_dong.ma_hop_dong }})</td><td class="so-tien">{{ bang.tien_phong|vnd }}</td></tr>
       <tr><td>Điện tiêu thụ = {{ bang.chi_so_cuoi|so }} − {{ bang.chi_so_dau|so }}</td><td class="so-tien">{{ bang.kwh|so }} kWh</td></tr>
       <tr><td>Tiền điện = {{ bang.kwh|so }} × {{ bang.don_gia_dien|vnd }}</td><td class="so-tien">{{ bang.tien_dien|vnd }}</td></tr>
-      <tr><td><strong>Tổng phải trả = tiền phòng + tiền điện</strong></td><td class="so-tien"><strong>{{ bang.tong|vnd }}</strong></td></tr>
+      {% if bang.co_nuoc %}<tr><td>Tiền nước = ({{ bang.chi_so_nuoc_cuoi|so }} − {{ bang.chi_so_nuoc_dau|so }}) × {{ bang.don_gia_nuoc|vnd }}</td><td class="so-tien">{{ bang.tien_nuoc|vnd }}</td></tr>{% endif %}
+      {% if bang.phi_dich_vu_thang %}<tr><td>{{ bang.ten_dich_vu }} = {{ bang.phi_dich_vu_thang|vnd }}{% if not bang.du_thang %} × {{ bang.so_ngay_thue }}/{{ bang.so_ngay_thang }}{% endif %}</td><td class="so-tien">{{ bang.tien_dich_vu|vnd }}</td></tr>{% endif %}
+      <tr><td><strong>Tổng phải trả</strong></td><td class="so-tien"><strong>{{ bang.tong|vnd }}</strong></td></tr>
       <tr><td>Hạn thanh toán</td><td class="so-tien">{{ bang.han_thanh_toan|ngay }}</td></tr>
     </tbody>
   </table>
-  {% else %}<p class="nho">Nhập chỉ số và bấm “Tính và xem trước”. Chỉ số cuối kỳ nhỏ hơn đầu kỳ, số âm hoặc hóa đơn trùng kỳ sẽ bị từ chối.</p>{% endif %}
+  {% else %}<p class="nho">Nhập chỉ số và bấm “Tính và xem trước”. Chỉ số cuối kỳ nhỏ hơn đầu kỳ, số âm/không hữu hạn, kỳ ngoài thời hạn hợp đồng hoặc hóa đơn trùng kỳ sẽ bị từ chối.</p>{% endif %}
 </div>
 </div>
 {% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Tư vấn chọn phòng{% endblock %}
+{% block content %}
+<div class="tieu-de-trang">
+  <div><h1>Tư vấn chọn phòng</h1><div class="phu-de">Cho biết ngân sách và nhu cầu – hệ thống chấm điểm các loại phòng còn trống và giải thích vì sao phù hợp.</div></div>
+  <a class="nut phu" href="{{ url_for('cong_khai.can_trong') }}">Xem tất cả phòng</a>
+</div>
+
+<form class="the tv-form" method="get" action="{{ url_for('cong_khai.tu_van_chon_phong') }}">
+  <input type="hidden" name="tim" value="1">
+  <div class="hang">
+    <div class="truong"><label for="ngan_sach">Ngân sách tối đa (đ/tháng)</label>
+      <input id="ngan_sach" name="ngan_sach" inputmode="numeric" placeholder="7000000" value="{{ a.get('ngan_sach', '') }}"></div>
+    <div class="truong"><label for="so_nguoi">Số người ở</label>
+      <select id="so_nguoi" name="so_nguoi">{% for n in range(1, 5) %}<option value="{{ n }}" {{ 'selected' if yc.get('so_nguoi') == n }}>{{ n }} người</option>{% endfor %}</select></div>
+    <div class="truong"><label for="dien_tich">Diện tích tối thiểu (m²)</label>
+      <input id="dien_tich" name="dien_tich" inputmode="numeric" placeholder="tự tính theo số người" value="{{ a.get('dien_tich', '') }}"></div>
+  </div>
+  <div class="hang">
+    <div class="truong"><label for="khu_vuc">Khu vực</label>
+      <select id="khu_vuc" name="khu_vuc">{% for k, v in KHU_VUC.items() %}<option value="{{ k }}" {{ 'selected' if yc.get('khu_vuc') == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="truong"><label for="tang">Tầng</label>
+      <select id="tang" name="tang">{% for k, v in TANG.items() %}<option value="{{ k }}" {{ 'selected' if yc.get('tang') == k }}>{{ v }}</option>{% endfor %}</select></div>
+  </div>
+  <fieldset class="tv-nhu-cau"><legend>Nhu cầu khác</legend>
+    {% for k, v in NHU_CAU.items() %}<label><input type="checkbox" name="nhu_cau" value="{{ k }}" {{ 'checked' if k in yc.get('nhu_cau', []) }}> {{ v }}</label>{% endfor %}
+  </fieldset>
+  <button class="chinh">Gợi ý phòng</button>
+</form>
+
+{% if loi %}<div class="thong-bao loi" role="alert">{{ loi }}</div>{% endif %}
+
+{% if kq is not none %}
+<h2>{{ kq|length }} gợi ý phù hợp nhất</h2>
+{% if not kq %}
+<div class="the"><p>Chưa có loại phòng trống nào khớp. Thử tăng ngân sách khoảng 10%, giảm diện tích tối thiểu hoặc chọn khu vực “Không quan trọng”.</p></div>
+{% endif %}
+<div class="tv-ds">
+{% for g in kq %}{% set l = g.loai %}
+  <article class="the tv-the">
+    <div class="tv-dau">
+      <div><div class="nho">{{ l.ten_toa }} · {{ l.dia_chi }}</div><h3>{{ l.ten }}</h3></div>
+      <div class="tv-diem" aria-label="Mức phù hợp {{ g.diem }} trên 100"><strong>{{ g.diem }}</strong><small>/100</small></div>
+    </div>
+    <div class="thanh-ty-le" aria-hidden="true"><span style="width:{{ g.diem }}%"></span></div>
+    <div class="tv-gia"><span class="gia">{{ l.gia_thue|vnd }} <small>/ tháng</small></span>
+      <span class="nho">{{ '%g' % l.dien_tich }} m² · cọc {{ l.so_thang_coc }} tháng = {{ g.tien_coc|vnd }} · còn {{ l.so_trong }} phòng trống</span></div>
+    <ul class="tv-ly-do">{% for ok, chu in g.ly_do %}<li class="{{ 'co' if ok else 'khong' }}"><span aria-hidden="true">{{ '✓' if ok else '!' }}</span><span class="sr-only">{{ 'Phù hợp:' if ok else 'Lưu ý:' }}</span> {{ chu }}</li>{% endfor %}</ul>
+    <div class="tv-phong">{% for p in g.phong %}<a class="nut {{ 'chinh' if loop.first else 'phu' }}" href="{{ url_for('cong_khai.hen_xem', can_ho_id=p.id) }}">{{ p.ma_can_ho }} · tầng {{ p.tang }}</a>{% endfor %}</div>
+  </article>
+{% endfor %}
+</div>
+<p class="nho">Cách chấm điểm: ngân sách 35 · diện tích 20 · khu vực 20 · nhu cầu khác 25. Phòng vượt ngân sách quá 10% hoặc nhỏ hơn 80% diện tích mong muốn không được gợi ý.</p>
+{% endif %}
+
+<h2 id="hoi-dap">Câu hỏi thường gặp</h2>
+<div class="the">
+  <label for="tim-faq" class="sr-only">Tìm câu hỏi</label>
+  <input id="tim-faq" type="search" placeholder="Tìm nhanh: cọc, thanh toán, sửa chữa…" oninput="locFaq(this.value)">
+  <div id="ds-faq">
+  {% for q, tl in FAQ %}<details class="tv-faq"><summary>{{ q }}</summary><p>{{ tl }}</p></details>{% endfor %}
+  </div>
+  <p class="nho" id="faq-rong" hidden>Không thấy câu hỏi phù hợp – <a href="{{ url_for('cong_khai.can_trong') }}">đặt lịch xem phòng</a> để hỏi trực tiếp quản lý tòa.</p>
+</div>
+<script>
+function locFaq(q) {
+  const bo = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
+  const k = bo(q.trim()); let con = 0;
+  document.querySelectorAll('#ds-faq details').forEach(d => { const hien = !k || bo(d.textContent).includes(k); d.hidden = !hien; if (hien) con++; if (k && hien) d.open = true; });
+  document.getElementById('faq-rong').hidden = con > 0;
+}
+</script>
+{% endblock %}

@@ -1,6 +1,6 @@
-{# Tiến trình thuê của khách chưa thuê. Biến: buoc (1..5) – bước hiện tại #}
+{# Tiến trình thuê của khách chưa thuê. Biến: buoc (1..6) – bước hiện tại #}
 <ol class="cac-buoc" aria-label="Các bước thuê phòng">
-  {% for chu in ['Xem phòng', 'Đặt lịch', 'Điền hồ sơ', 'Xem PDF', 'Ký'] %}
+  {% for chu in ['Xem phòng', 'Đặt lịch', 'Đặt cọc', 'Điền hồ sơ', 'Xem PDF', 'Ký'] %}
     <li class="{{ 'xong' if loop.index < buoc else ('hien-tai' if loop.index == buoc) }}" {% if loop.index == buoc %}aria-current="step"{% endif %}>{{ chu }}</li>
   {% endfor %}
 </ol>

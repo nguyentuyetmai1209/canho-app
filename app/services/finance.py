@@ -8,6 +8,7 @@ from .phan_quyen import kiem_tra_hoa_don, la_quan_ly, sql_toa, yeu_cau_quan_ly
 from ..db import now
 
 PHUONG_THUC = {"TienMat": "Tiền mặt", "ChuyenKhoan": "Chuyển khoản"}
+TEN_PHUONG_THUC = {**PHUONG_THUC, "CanTruCoc": "Cấn trừ tiền cọc"}       # chỉ hiển thị; CanTruCoc do quyết toán trả phòng ghi
 TRANG_THAI_HD = {"ChuaThanhToan": "Chưa thanh toán", "MotPhan": "Thanh toán một phần", "DaThanhToan": "Đã thanh toán đủ"}
 
 

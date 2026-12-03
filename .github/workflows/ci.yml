@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "tich-hop/**", "feature/**", "fix/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  kiem-thu:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Cài thư viện
+        run: pip install -r requirements.txt
+      - name: Chạy kiểm thử + độ phủ (tối thiểu 80%)
+        run: pytest -o addopts= -q --cov=app --cov-report=term-missing --cov-report=xml --cov-fail-under=80 --junitxml=reports/junit.xml
+      - name: Kiểm tra ERD khớp lược đồ
+        run: |
+          python scripts/tao_erd.py
+          git diff --exit-code docs/ERD.md || (echo "::error::docs/ERD.md lệch lược đồ – chạy scripts/tao_erd.py rồi commit" && exit 1)
+      - name: Lưu báo cáo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bao-cao-kiem-thu-py${{ matrix.python-version }}
+          path: |
+            coverage.xml
+            reports/junit.xml
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: kiem-thu
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ảnh Docker
+        run: docker build -t cnpm-pse-g202:ci .
+      - name: Chạy thử container
+        run: |
+          docker run -d --name app -p 5000:5000 cnpm-pse-g202:ci
+          for i in $(seq 1 30); do curl -fsS http://localhost:5000/can-ho > /dev/null && break; sleep 2; done
+          curl -fsS http://localhost:5000/can-ho | grep -q "CNPM-PSE.G202"
+          docker logs app | tail -20

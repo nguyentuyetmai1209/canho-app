@@ -95,9 +95,11 @@
 
 {% if hd.trang_thai == 'HieuLuc' %}
 <div class="the">
-  <h2>Kết thúc hợp đồng</h2>
-  <p class="nho">Lập biên bản khi khách trả căn (đúng hạn hoặc trước hạn). Hợp đồng chuyển Đã kết thúc; căn trở lại Trống hoặc Bảo trì nếu cần sửa chữa. Khách vẫn đăng nhập được để xem lịch sử và công nợ nhưng không gửi yêu cầu sửa chữa mới.</p>
-  {% if cong_no > 0 %}<div class="thong-bao loi" role="alert">Hợp đồng còn công nợ {{ cong_no|vnd }} – đối chiếu trước khi hoàn cọc.</div>{% endif %}
+  <h2>Trả phòng & kết thúc hợp đồng</h2>
+  <p class="nho">Khi khách trả căn (đúng hạn hoặc trước hạn): lập biên bản kiểm tra phòng, chốt chỉ số điện nước, tính tiền phòng các ngày chưa lập hóa đơn, cấn trừ công nợ và hư hỏng vào tiền cọc rồi bàn giao. Khách vẫn đăng nhập được để xem lịch sử và công nợ nhưng không gửi yêu cầu sửa chữa mới.</p>
+  {% if cong_no > 0 %}<div class="thong-bao loi" role="alert">Hợp đồng còn công nợ {{ cong_no|vnd }} – sẽ được cấn trừ vào cọc khi quyết toán.</div>{% endif %}
+  <a class="nut chinh" href="{{ url_for('quan_ly.tra_phong_form', hd_id=hd.id) }}">Trả phòng & quyết toán cọc</a>
+  <details style="margin-top:16px"{{ ' open' if loi }}><summary class="nho">Kết thúc nhanh không quyết toán (nhập tay tiền cọc hoàn)</summary>
   <form method="post" action="{{ url_for('quan_ly.ket_thuc', hd_id=hd.id) }}" onsubmit="return confirm('Kết thúc hợp đồng {{ hd.ma_hop_dong }}? Không thể hoàn tác.')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="hang">
       {{ truong('ngay_thuc_te', 'Ngày kết thúc thực tế', loi, f.get('ngay_thuc_te', ngay_hom_nay), kieu='date', bat_buoc=true, thuoc_tinh='min="' ~ hd.ngay_bat_dau ~ '" max="' ~ ([ngay_hom_nay, hd.ngay_ket_thuc]|min) ~ '"') }}
@@ -107,6 +109,7 @@
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" name="can_sua_chua" value="1" style="width:auto" {{ 'checked' if f.get('can_sua_chua') }}> Căn cần sửa chữa sau khi trả (chuyển sang Bảo trì)</label>
     <button class="phu">Kết thúc hợp đồng</button>
   </form>
+  </details>
 </div>
 {% elif ket_thuc %}
 <div class="the">
@@ -115,6 +118,27 @@
     <dt>Tiền cọc hoàn</dt><dd>{{ ket_thuc.tien_coc_hoan|vnd }}</dd><dt>Cần sửa chữa</dt><dd>{{ 'Có' if ket_thuc.can_sua_chua else 'Không' }}</dd>
     <dt>Người xác nhận</dt><dd>{{ ket_thuc.ten_dang_nhap }} · {{ ket_thuc.thoi_diem|ngay }}</dd></dl>
 </div>
+{% if quyet_toan %}{% set q = quyet_toan %}
+<div class="the">
+  <h2>Quyết toán trả phòng</h2>
+  <table class="the-bang bang-tinh"><tbody>
+    <tr><td>Tiền cọc</td><td class="so-tien">{{ q.tien_coc|vnd }}</td></tr>
+    <tr><td>− Tiền phòng {{ q.so_ngay_chua_tinh }} ngày chưa lập hóa đơn</td><td class="so-tien">{{ q.tien_phong_cuoi|vnd }}</td></tr>
+    <tr><td>− Điện nước cuối (điện chốt {{ q.chi_so_dien_chot|so }}{% if q.chi_so_nuoc_chot is not none %}, nước chốt {{ q.chi_so_nuoc_chot|so }}{% endif %})</td><td class="so-tien">{{ q.tien_dien_nuoc_cuoi|vnd }}</td></tr>
+    <tr><td>− Công nợ hóa đơn{% if q.can_tru %} (cấn trừ: {% for c in q.can_tru %}<a href="{{ url_for('finance.chi_tiet', hd_id=c.hoa_don_id) }}">{{ c.ma_hoa_don }}</a> {{ c.so_tien|vnd }}{{ ', ' if not loop.last }}{% endfor %}){% endif %}</td><td class="so-tien">{{ q.cong_no_hoa_don|vnd }}</td></tr>
+    <tr><td>− Khấu trừ hư hỏng / thiếu</td><td class="so-tien">{{ q.khau_tru_hu_hong|vnd }}</td></tr>
+    {% if q.khach_tra_them %}<tr class="tong-ket xau"><td><strong>Khách cần trả thêm</strong></td><td class="so-tien"><strong>{{ q.khach_tra_them|vnd }}</strong></td></tr>
+    {% else %}<tr class="tong-ket tot"><td><strong>Hoàn lại cho khách</strong></td><td class="so-tien"><strong>{{ q.tien_hoan|vnd }}</strong></td></tr>{% endif %}
+  </tbody></table>
+  {% if q.hang_muc %}<h3>Biên bản kiểm tra phòng</h3>
+  <div class="cuon"><table class="the-bang"><thead><tr><th>Hạng mục</th><th>Tình trạng</th><th class="so-tien">Khấu trừ</th><th>Ghi chú</th></tr></thead><tbody>
+    {% for h in q.hang_muc %}<tr><td data-nhan="Hạng mục">{{ h.hang_muc }}</td>
+      <td data-nhan="Tình trạng"><span class="nhan {{ 'tot' if h.tinh_trang == 'Tot' else 'xau' }}">{{ TINH_TRANG_KT[h.tinh_trang] }}</span></td>
+      <td data-nhan="Khấu trừ" class="so-tien">{{ h.chi_phi|vnd }}</td><td data-nhan="Ghi chú">{{ h.ghi_chu or '' }}</td></tr>{% endfor %}
+  </tbody></table></div>{% endif %}
+  <p class="nho">Lập bởi {{ q.ten_dang_nhap }} · {{ q.thoi_diem|ngay }} · ngày trả phòng {{ q.ngay_tra_phong|ngay(false) }}</p>
+</div>
+{% endif %}
 {% endif %}
 
 <div class="the">

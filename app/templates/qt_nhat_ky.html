@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macro.html" import trong_rong with context %}
+{% block title %}Nhật ký thao tác{% endblock %}
+{% block content %}
+<div class="tieu-de-trang"><div><h1>Nhật ký thao tác</h1>
+  <div class="phu-de">Ghi tự động mọi thao tác gửi biểu mẫu (kể cả bị từ chối) và mọi lần đăng nhập. Nhật ký chỉ được thêm – CSDL chặn sửa, xóa.</div></div>
+  <div class="nhom-nut"><a class="nut phu" href="{{ url_for('quan_tri.lich_su_du_lieu') }}">Lịch sử dữ liệu trước/sau</a>
+  <a class="nut phu" href="{{ url_for('quan_tri.nhat_ky_ds', xuat='csv', **loc) }}">Xuất CSV</a></div>
+</div>
+<form class="loc" method="get">
+  <div><label for="ten">Tài khoản</label><select id="ten" name="ten"><option value="">Tất cả</option>{% for t in d.ds_ten %}<option {{ 'selected' if loc.ten == t }}>{{ t }}</option>{% endfor %}</select></div>
+  <div><label for="hanh_dong">Hành động</label><select id="hanh_dong" name="hanh_dong"><option value="">Tất cả</option>{% for t in d.ds_hanh_dong %}<option {{ 'selected' if loc.hanh_dong == t }}>{{ t }}</option>{% endfor %}</select></div>
+  <div><label for="ket_qua">Kết quả</label><select id="ket_qua" name="ket_qua"><option value="">Tất cả</option>{% for k, v in KET_QUA.items() %}<option value="{{ k }}" {{ 'selected' if loc.ket_qua == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div><label for="tu_ngay">Từ ngày</label><input id="tu_ngay" name="tu_ngay" type="date" value="{{ loc.tu_ngay }}"></div>
+  <div><label for="den_ngay">Đến ngày</label><input id="den_ngay" name="den_ngay" type="date" value="{{ loc.den_ngay }}"></div>
+  <button class="chinh">Lọc</button>
+</form>
+<p class="nho">{{ d.tong }} bản ghi · trang {{ d.trang }}/{{ d.so_trang }}</p>
+{% if d.ds %}
+<div class="cuon"><table class="the-bang">
+  <thead><tr><th>Thời điểm</th><th>Tài khoản</th><th>Hành động</th><th>Đối tượng</th><th>Kết quả</th><th>Chi tiết</th></tr></thead>
+  <tbody>{% for r in d.ds %}
+    <tr><td data-nhan="Thời điểm">{{ r.thoi_diem|ngay }}</td>
+      <td data-nhan="Tài khoản"><strong>{{ r.ten_dang_nhap or '—' }}</strong><div class="nho">{{ CHUC_VU.get(r.vai_tro) or {'KhachThue': 'Khách thuê'}.get(r.vai_tro, r.vai_tro or '') }}</div></td>
+      <td data-nhan="Hành động">{{ r.hanh_dong }}</td>
+      <td data-nhan="Đối tượng">{{ r.doi_tuong or '' }}{% if r.doi_tuong_id %} #{{ r.doi_tuong_id }}{% endif %}</td>
+      <td data-nhan="Kết quả"><span class="nhan {{ 'tot' if r.ket_qua == 'ThanhCong' else 'xau' }}">{{ KET_QUA[r.ket_qua] }}</span></td>
+      <td data-nhan="Chi tiết" class="nho">{{ r.chi_tiet or '' }}{% if r.dia_chi_ip %} · {{ r.dia_chi_ip }}{% endif %}
+        {% if r.so_thay_doi %}<div><a href="{{ url_for('quan_tri.lich_su_du_lieu', ma_yeu_cau=r.ma_yeu_cau) }}">Xem {{ r.so_thay_doi }} thay đổi dữ liệu →</a></div>{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% if d.so_trang > 1 %}
+<nav class="phan-trang" aria-label="Phân trang">
+  {% if d.trang > 1 %}<a href="{{ trang_url(d.trang - 1) }}">← Trước</a>{% endif %}
+  {% for p in range([1, d.trang - 2]|max, [d.so_trang, d.trang + 2]|min + 1) %}
+    {% if p == d.trang %}<span class="dang" aria-current="page">{{ p }}</span>{% else %}<a href="{{ trang_url(p) }}">{{ p }}</a>{% endif %}
+  {% endfor %}
+  {% if d.trang < d.so_trang %}<a href="{{ trang_url(d.trang + 1) }}">Sau →</a>{% endif %}
+</nav>{% endif %}
+{% else %}<div class="the">{{ trong_rong('☰', 'Không có bản ghi phù hợp.') }}</div>{% endif %}
+{% endblock %}

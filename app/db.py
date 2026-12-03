@@ -1,9 +1,10 @@
 """Kết nối SQLite và khởi tạo dữ liệu mẫu."""
 import sqlite3
+import uuid
 from datetime import datetime
 from pathlib import Path
 
-from flask import current_app, g
+from flask import current_app, g, has_request_context, request
 from werkzeug.security import generate_password_hash
 
 SCHEMA = Path(__file__).with_name("schema.sql")
@@ -18,7 +19,58 @@ def get_db() -> sqlite3.Connection:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
         g.db = conn
+        if has_request_context():
+            g.ma_yeu_cau = uuid.uuid4().hex[:16]
+        if current_app.config.get("LICH_SU_DU_LIEU", True) and not (has_request_context() and request.endpoint == "static"):
+            bat_lich_su_du_lieu(conn, g.get("ma_yeu_cau"))
     return g.db
+
+
+# ---------------------------------------------------------------- Lịch sử dữ liệu trước/sau (audit)
+# Bảng nghiệp vụ được ghi lại mọi thêm/sửa/xóa kèm toàn bộ giá trị trước và sau (JSON). Cột bí mật bị loại.
+BANG_LICH_SU = ("hoa_don", "hop_dong", "thanh_toan", "can_ho", "khach_thue", "tai_khoan", "bao_chuyen_khoan",
+                "yeu_cau_sua_chua", "ho_so_thue", "quyet_toan_tra_phong", "phi_hop_dong", "yeu_cau_thue", "toa_nha")
+COT_BI_MAT = {"tai_khoan": {"mat_khau_ma_hoa"}, "ho_so_thue": {"ma_truy_cap"}, "yeu_cau_thue": {"ma_tra_cuu"}}
+
+
+def bat_lich_su_du_lieu(conn: sqlite3.Connection, ma_yeu_cau: str | None = None, tai_khoan_id: int | None = None) -> None:
+    """Đăng ký TEMP trigger (chỉ sống trong kết nối này) ghi vào main.lich_su_du_lieu.
+
+    Dùng TEMP trigger thay cho trigger cố định để biết *ai* và *request nào* gây ra thay đổi: hai giá trị đó nằm
+    trong bảng tạm ngu_canh của chính kết nối. CSDL chưa có bảng lich_su_du_lieu (trước migration 6) → bỏ qua.
+    """
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='lich_su_du_lieu'").fetchone():
+        return
+    conn.execute("CREATE TEMP TABLE IF NOT EXISTS ngu_canh (khoa TEXT PRIMARY KEY, gia_tri)")
+    conn.execute("INSERT OR REPLACE INTO temp.ngu_canh VALUES ('ma_yeu_cau', ?), ('tai_khoan_id', ?)", (ma_yeu_cau, tai_khoan_id))
+    ai = "(SELECT gia_tri FROM ngu_canh WHERE khoa='tai_khoan_id')"
+    req = "(SELECT gia_tri FROM ngu_canh WHERE khoa='ma_yeu_cau')"
+    for bang in BANG_LICH_SU:
+        cot = [r[1] for r in conn.execute(f"PRAGMA main.table_info({bang})") if r[1] not in COT_BI_MAT.get(bang, ())]
+        if not cot:
+            continue
+        cot = cot[:60]                           # json_object tối đa 127 đối số (2 cho mỗi cột)
+        js = lambda x: "json_object(" + ", ".join(f"'{c}', {x}.\"{c}\"" for c in cot) + ")"
+        doi = " OR ".join(f'OLD."{c}" IS NOT NEW."{c}"' for c in cot)
+        # Bên trong trigger, bảng đích phải viết không kèm tên schema; lich_su_du_lieu chỉ có ở main.
+        conn.executescript(f"""
+            CREATE TEMP TRIGGER IF NOT EXISTS ls_{bang}_them AFTER INSERT ON main.{bang} BEGIN
+              INSERT INTO lich_su_du_lieu(bang, ban_ghi_id, thao_tac, du_lieu_sau, tai_khoan_id, ma_yeu_cau)
+              VALUES ('{bang}', NEW.rowid, 'Them', {js('NEW')}, {ai}, {req}); END;
+            CREATE TEMP TRIGGER IF NOT EXISTS ls_{bang}_sua AFTER UPDATE ON main.{bang} WHEN {doi} BEGIN
+              INSERT INTO lich_su_du_lieu(bang, ban_ghi_id, thao_tac, du_lieu_truoc, du_lieu_sau, tai_khoan_id, ma_yeu_cau)
+              VALUES ('{bang}', NEW.rowid, 'Sua', {js('OLD')}, {js('NEW')}, {ai}, {req}); END;
+            CREATE TEMP TRIGGER IF NOT EXISTS ls_{bang}_xoa AFTER DELETE ON main.{bang} BEGIN
+              INSERT INTO lich_su_du_lieu(bang, ban_ghi_id, thao_tac, du_lieu_truoc, tai_khoan_id, ma_yeu_cau)
+              VALUES ('{bang}', OLD.rowid, 'Xoa', {js('OLD')}, {ai}, {req}); END;""")
+
+
+def dat_nguoi_thao_tac(conn: sqlite3.Connection, tai_khoan_id) -> None:
+    """Ghi tài khoản đang thao tác vào ngữ cảnh kết nối (dùng bởi trigger lịch sử dữ liệu)."""
+    try:
+        conn.execute("UPDATE temp.ngu_canh SET gia_tri=? WHERE khoa='tai_khoan_id'", (tai_khoan_id,))
+    except sqlite3.OperationalError:
+        pass                                     # kết nối không bật lịch sử dữ liệu
 
 
 def close_db(_exc=None):

@@ -1,10 +1,14 @@
-"""Thông báo gửi khách: lưu trong ứng dụng (chưa cấu hình email nên không báo “đã gửi email”).
+"""Thông báo gửi khách: luôn lưu trong ứng dụng, và gửi email khi đã cấu hình SMTP (xem services/email_gui.py).
 
-Mỗi thông báo ghi kênh và trạng thái gửi. Khi chưa có SMTP, trạng thái là `LuuTrongUngDung`: khách xem
-qua trang tra cứu (khách chưa thuê) hoặc cổng khách đang thuê; người quản lý xem ở màn hình “Thông báo đã tạo”.
+Mỗi thông báo ghi kênh và trạng thái gửi. Lúc tạo, trạng thái là `LuuTrongUngDung`: khách xem qua trang tra cứu
+(khách chưa thuê) hoặc cổng khách đang thuê; người quản lý xem ở màn hình “Thông báo đã tạo”. Nếu người nhận có email,
+mã thông báo được xếp vào hàng chờ của request; sau khi giao dịch COMMIT, app gửi thư và ghi kết quả thật
+(`DaGuiEmail` hoặc `GuiEmailLoi`). Hệ thống không bao giờ ghi “đã gửi email” khi chưa gửi được.
 """
 import sqlite3
 from urllib.parse import quote_plus
+
+from flask import g, has_request_context
 
 from .phan_quyen import sql_toa, yeu_cau_quan_ly
 from ..db import now
@@ -38,7 +42,14 @@ def tao(conn: sqlite3.Connection, *, loai: str, nguoi_nhan: str, tieu_de: str, n
                           VALUES (?,?,?,?,?,?,?,?,?, 'UngDung', 'LuuTrongUngDung', ?, ?)""",
                        (loai, yeu_cau_thue_id, khach_thue_id, hoa_don_id, nguoi_nhan, dia_chi_nhan, tieu_de, noi_dung, lien_ket,
                         nguoi_tao, thoi_diem or now()))
+    if has_request_context() and dia_chi_nhan and "@" in dia_chi_nhan:
+        g.setdefault("email_cho_gui", []).append(cur.lastrowid)   # gửi sau khi request xong (giao dịch đã COMMIT)
     return cur.lastrowid
+
+
+def lay_cua_quan_ly(conn, tk, tb_id: int) -> dict | None:
+    """Một thông báo thuộc phạm vi tòa của người quản lý (None nếu không có / ngoài phạm vi)."""
+    return next((t for t in cua_quan_ly(conn, tk, tb_id=tb_id)), None)
 
 
 def cua_yeu_cau(conn, yc_id: int) -> list:
@@ -49,7 +60,7 @@ def cua_khach(conn, khach_thue_id: int) -> list:
     return [dict(r) for r in conn.execute("SELECT * FROM thong_bao WHERE khach_thue_id=? ORDER BY id DESC", (khach_thue_id,))]
 
 
-def cua_quan_ly(conn, tk, loai: str = "") -> list:
+def cua_quan_ly(conn, tk, loai: str = "", tb_id: int | None = None) -> list:
     """Thông báo liên quan tới các tòa trong phạm vi của người quản lý."""
     yeu_cau_quan_ly(tk)
     dk, ts = sql_toa(tk)
@@ -63,4 +74,7 @@ def cua_quan_ly(conn, tk, loai: str = "") -> list:
     if loai:
         sql += " AND tb.loai=?"
         ts.append(loai)
+    if tb_id is not None:
+        sql += " AND tb.id=?"
+        ts.append(tb_id)
     return [dict(r) for r in conn.execute(sql + " ORDER BY tb.id DESC LIMIT 200", ts)]

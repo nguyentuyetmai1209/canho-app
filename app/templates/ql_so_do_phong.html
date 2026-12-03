@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Phòng {{ ct.can.ma_can_ho }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('quan_ly.so_do_can_ho', toa=ct.can.toa_nha) }}">← Sơ đồ {{ ct.can.ten_toa }}</a></p>
+<div class="the sd-chi-tiet">{% include "_so_do_phong.html" %}</div>
+{% endblock %}

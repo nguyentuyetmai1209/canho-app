@@ -57,7 +57,8 @@ def mo_ho_so(client, conn, login, ma_phong="A-0102", ql="ql01"):
     ma, yc = dat_lich(client, conn, ma_phong)
     login(ql)
     client.post(f"/quan-ly/yeu-cau-thue/{yc}/hen-lich", data={"lich_hen": MAI})
-    client.post(f"/quan-ly/yeu-cau-thue/{yc}/ket-qua", data={"ket_qua": "DongYThue"})
+    client.post(f"/quan-ly/yeu-cau-thue/{yc}/ket-qua", data={"ket_qua": "DongYThue"})        # khách đồng ý → chờ cọc
+    client.post(f"/quan-ly/yeu-cau-thue/{yc}/nhan-coc", data={"ma_gd": "FT123"})              # nhận cọc → mở hồ sơ
     client.post("/dang-xuat")
     return ma, yc, mot(conn, "SELECT ma_truy_cap FROM ho_so_thue WHERE yeu_cau_thue_id=?", yc)[0]
 
@@ -65,7 +66,7 @@ def mo_ho_so(client, conn, login, ma_phong="A-0102", ql="ql01"):
 def lap_hop_dong(client, conn, login, ma_phong="A-0102", ql="ql01"):
     ma, yc, tok = mo_ho_so(client, conn, login, ma_phong, ql)
     assert client.post(f"/ho-so/{tok}", data=HO_SO).status_code == 302
-    r = client.post(f"/ho-so/{tok}/xac-nhan", data={"dong_y": "1", "phien_ban": "v1.0"})
+    r = client.post(f"/ho-so/{tok}/xac-nhan", data={"dong_y": "1", "phien_ban": "v1.1"})
     assert r.status_code == 302
     return tok, mot(conn, "SELECT * FROM hop_dong WHERE ho_so_thue_id=(SELECT id FROM ho_so_thue WHERE ma_truy_cap=?)", tok)
 
@@ -80,11 +81,12 @@ def test_TC_PSE_01_dem_dung_592_phong_va_tien_coc(conn):
         assert tuple(mot(conn, "SELECT COUNT(DISTINCT tang), MAX(tang) FROM can_ho WHERE toa_nha=?", toa)) == (tang, tang)
         assert mot(conn, "SELECT COUNT(*) FROM can_ho WHERE toa_nha=? GROUP BY tang ORDER BY 1 LIMIT 1", toa)[0] == moi_tang
     r = mot(conn, "SELECT * FROM can_ho WHERE ma_can_ho='B-0117'")
-    assert (r["toa_nha"], r["tang"], r["dien_tich"], r["gia_niem_yet"], r["so_thang_coc"]) == ("B", 1, 68, 14_500_000, 3)
+    assert (r["toa_nha"], r["tang"], r["dien_tich"], r["gia_niem_yet"], r["so_thang_coc"]) == ("B", 1, 68, 14_500_000, 1)   # chính sách: cọc 1 tháng
+    assert mot(conn, "SELECT COUNT(*) FROM can_ho WHERE so_thang_coc != 1")[0] == 0
     assert mot(conn, "SELECT COUNT(*) FROM can_ho WHERE ma_can_ho NOT GLOB '[ABC]-[0-9][0-9][0-9][0-9]'")[0] == 0
     hd = mot(conn, "SELECT gia_thue, so_thang_coc, tien_coc, trang_thai_coc FROM hop_dong WHERE ma_hop_dong='HD07'")
-    assert tuple(hd) == (14_500_000, 3, 43_500_000, "ChuaThu")
-    assert [tuple(r) for r in conn.execute("SELECT ten_dang_nhap, pham_vi FROM tai_khoan WHERE vai_tro='QuanLy' ORDER BY 1")] == \
+    assert tuple(hd) == (14_500_000, 3, 43_500_000, "ChuaThu")                       # hợp đồng cũ giữ nguyên số liệu gốc
+    assert [tuple(r) for r in conn.execute("SELECT ten_dang_nhap, pham_vi FROM tai_khoan WHERE vai_tro='QuanLy' AND chuc_vu='QuanLyToa' ORDER BY 1")] == \
         [("ql01", "A"), ("ql02", "B"), ("ql03", "C")]
 
 
@@ -112,7 +114,7 @@ def test_TC_PSE_04_danh_sach_loc_phan_trang(client):
     t = client.get("/can-ho").get_data(as_text=True)
     assert "588 phòng phù hợp" in t and "Cọc 1 tháng" in t and "Mở Google Maps" in t
     t = client.get("/can-ho?toa=B&loai=B3").get_data(as_text=True)
-    assert "95 phòng phù hợp" in t and "14.500.000 đ" in t and "43.500.000 đ" in t     # 96 phòng B3, B-0117 đã cho thuê
+    assert "95 phòng phù hợp" in t and "14.500.000 đ" in t and "Cọc 1 tháng = <strong>14.500.000 đ" in t   # 96 phòng B3, B-0117 đã cho thuê
     t = client.get("/can-ho?gia_tu=10000000&gia_den=11000000").get_data(as_text=True)
     assert "191 phòng phù hợp" in t                                                    # B2 192 phòng trừ B-0109 chờ ký
     assert "39 phòng phù hợp · trang 2/2" in client.get("/can-ho?toa=A&trang=9").get_data(as_text=True)   # 24 phòng/trang
@@ -128,10 +130,11 @@ def test_TC_PSE_05_dat_lich_xac_nhan_co_link_maps(client, conn, login):
     client.post("/dang-xuat")
     login("ql03")
     client.post(f"/quan-ly/yeu-cau-thue/{yc}/hen-lich", data={"lich_hen": MAI})
-    tb = mot(conn, "SELECT * FROM thong_bao WHERE yeu_cau_thue_id=? AND loai='LichXem'", yc)
+    tb = mot(conn, "SELECT * FROM thong_bao WHERE yeu_cau_thue_id=? AND loai='LichXem' AND tieu_de LIKE 'Xác nhận lịch%'", yc)
     link = "https://www.google.com/maps/search/?api=1&query=18+Ph%E1%BA%A1m+H%C3%B9ng%2C+Nam+T%E1%BB%AB+Li%C3%AAm%2C+H%C3%A0+N%E1%BB%99i"
     assert "C-0203" in tb["noi_dung"] and MAI.replace("T", " ") in tb["noi_dung"] and "18 Phạm Hùng, Nam Từ Liêm, Hà Nội" in tb["noi_dung"]
     assert tb["lien_ket"] == link and link in tb["noi_dung"]
+    assert ma in tb["noi_dung"] and f"/tra-cuu/{ma}" in tb["noi_dung"]                  # email xác nhận lịch kèm mã tra cứu + link
     assert tb["trang_thai_gui"] == "LuuTrongUngDung"                                   # không báo “đã gửi email” khi chưa gửi thật
     client.post("/dang-xuat")
     trang = client.get(f"/tra-cuu/{ma}").get_data(as_text=True)
@@ -158,15 +161,16 @@ def test_TC_PSE_07_ho_so_dieu_khoan_pdf_tieng_viet(app, client, conn, login):
     sai = dict(HO_SO, so_giay_to="12345", ngay_bat_dau="2020-01-01")
     assert "CMND 9 chữ số" in client.post(f"/ho-so/{tok}", data=sai).get_data(as_text=True)
     client.post(f"/ho-so/{tok}", data=HO_SO)
-    t = client.post(f"/ho-so/{tok}/xac-nhan", data={"phien_ban": "v1.0"}, follow_redirects=True).get_data(as_text=True)
+    t = client.post(f"/ho-so/{tok}/xac-nhan", data={"phien_ban": "v1.1"}, follow_redirects=True).get_data(as_text=True)
     assert "Tôi đồng ý với các điều khoản" in t and mot(conn, "SELECT hop_dong_id FROM ho_so_thue WHERE ma_truy_cap=?", tok)[0] is None
-    client.post(f"/ho-so/{tok}/xac-nhan", data={"dong_y": "1", "phien_ban": "v1.0"})
-    client.post(f"/ho-so/{tok}/xac-nhan", data={"dong_y": "1", "phien_ban": "v1.0"})              # gửi lặp lại
+    client.post(f"/ho-so/{tok}/xac-nhan", data={"dong_y": "1", "phien_ban": "v1.1"})
+    client.post(f"/ho-so/{tok}/xac-nhan", data={"dong_y": "1", "phien_ban": "v1.1"})              # gửi lặp lại
     hds = conn.execute("SELECT * FROM hop_dong WHERE yeu_cau_thue_id=?", (yc,)).fetchall()
     assert len(hds) == 1
     hd = hds[0]
     assert (hd["trang_thai"], hd["gia_thue"], hd["so_thang_coc"], hd["tien_coc"], hd["dieu_khoan_phien_ban"], hd["trang_thai_coc"]) == \
-        ("ChoKy", 4_200_000, 1, 4_200_000, "v1.0", "ChuaThu")
+        ("ChoKy", 4_200_000, 1, 4_200_000, "v1.1", "DaThu")                  # cọc đã nhận trước khi mở hồ sơ → mang sang hợp đồng
+    assert hd["ngay_thu_coc"] == date.today().isoformat() and hd["nguoi_ghi_coc"]
     assert hd["thoi_diem_dong_y"] and hd["ngay_ket_thuc"] == (date.fromisoformat(HO_SO["ngay_bat_dau"]).replace(
         year=date.fromisoformat(HO_SO["ngay_bat_dau"]).year + 1) - timedelta(days=1)).isoformat()
     assert mot(conn, "SELECT trang_thai FROM can_ho WHERE ma_can_ho='A-0102'")[0] == "DangGiu"
@@ -176,7 +180,7 @@ def test_TC_PSE_07_ho_so_dieu_khoan_pdf_tieng_viet(app, client, conn, login):
     assert client.get(f"/ho-so/{tok}").headers["X-Frame-Options"] == "DENY"
     chu = "".join(p.extract_text() for p in PdfReader(io.BytesIO(r.data)).pages)
     for cum in ("HỢP ĐỒNG THUÊ CĂN HỘ DỊCH VỤ", "Phạm Thị Hồng Nhung", "A-0102", "4.200.000 đ", "1 tháng × 4.200.000 đ = 4.200.000 đ",
-                "34 Trần Phú, Hà Đông, Hà Nội", "phiên bản v1.0"):
+                "34 Trần Phú, Hà Đông, Hà Nội", "phiên bản v1.1"):
         assert cum in chu, cum
     assert hashlib.sha256(r.data).hexdigest() == hd["sha256_pdf"]
     (Path(app.instance_path) / "hop_dong_pdf" / hd["ten_pdf"]).unlink()                    # mất tệp → tạo lại đúng bản cũ
@@ -210,7 +214,11 @@ def test_TC_PSE_09_xac_nhan_ky_doi_trang_thai_cung_luc(client, conn, login):
     assert (h["trang_thai"], h["nguoi_xac_nhan_ky"]) == ("HieuLuc", ql01) and h["thoi_diem_xac_nhan_ky"]
     assert mot(conn, "SELECT trang_thai, ma_khach FROM khach_thue WHERE id=?", h["khach_thue_id"])[:] == ("DangThue", "KH09")
     assert mot(conn, "SELECT trang_thai FROM can_ho WHERE id=?", h["can_ho_id"])[0] == "DangThue"
-    assert h["trang_thai_coc"] == "ChuaThu"                                                 # ký không tự ghi đã thu cọc
+    assert h["trang_thai_coc"] == "DaThu"                                                   # cọc nhận trước khi mở hồ sơ
+    # Ký xong: thông báo/email gửi tài khoản – mật khẩu tạm KHÔNG lưu trong CSDL
+    tb = mot(conn, "SELECT * FROM thong_bao WHERE loai='HopDong' AND khach_thue_id=? AND tieu_de LIKE 'Ký hợp đồng thành công%'", h["khach_thue_id"])
+    assert tb and "kh09" in tb["noi_dung"] and "/dang-nhap" in tb["lien_ket"] and "Mật khẩu tạm:" not in tb["noi_dung"]
+    assert mot(conn, "SELECT COUNT(*) FROM thong_bao WHERE loai='HopDong' AND khach_thue_id=?", h["khach_thue_id"])[0] == 1   # ký lặp lại không gửi lại
     assert (mot(conn, "SELECT COUNT(*) FROM khach_thue")[0], mot(conn, "SELECT COUNT(*) FROM tai_khoan")[0]) == (truoc[0], truoc[1] + 1)
     assert mot(conn, "SELECT ten_dang_nhap FROM tai_khoan WHERE khach_thue_id=?", h["khach_thue_id"])[0] == "kh09"
     assert "Đã cho thuê" in client.get("/quan-ly/can-ho").get_data(as_text=True)
@@ -219,20 +227,36 @@ def test_TC_PSE_09_xac_nhan_ky_doi_trang_thai_cung_luc(client, conn, login):
 
 
 def test_TC_PSE_10_khong_lap_hai_hop_dong_trung_phong(client, conn, login):
-    mo_ho_so(client, conn, login, "A-0105")
-    _, yc2 = dat_lich(client, conn, "A-0105")
+    """Hai khách cùng đồng ý thuê một phòng: chỉ khoản cọc được xác nhận trước giữ được phòng; khách sau bị chặn."""
+    ds = []
+    for _ in range(2):
+        _, yc = dat_lich(client, conn, "A-0105")
+        login("ql01")
+        client.post(f"/quan-ly/yeu-cau-thue/{yc}/hen-lich", data={"lich_hen": MAI})
+        client.post(f"/quan-ly/yeu-cau-thue/{yc}/ket-qua", data={"ket_qua": "DongYThue"})
+        client.post("/dang-xuat")
+        ds.append(yc)
+    assert [mot(conn, "SELECT trang_thai FROM yeu_cau_thue WHERE id=?", y)[0] for y in ds] == ["ChoCoc", "ChoCoc"]
     login("ql01")
-    client.post(f"/quan-ly/yeu-cau-thue/{yc2}/hen-lich", data={"lich_hen": MAI})
-    client.post(f"/quan-ly/yeu-cau-thue/{yc2}/ket-qua", data={"ket_qua": "DongYThue"})
+    client.post(f"/quan-ly/yeu-cau-thue/{ds[0]}/nhan-coc", data={})
+    t = client.post(f"/quan-ly/yeu-cau-thue/{ds[1]}/nhan-coc", data={}, follow_redirects=True).get_data(as_text=True)
+    assert "Phòng không còn trống" in t
+    assert mot(conn, "SELECT trang_thai_coc FROM yeu_cau_thue WHERE id=?", ds[1])[0] == "ChoChuyen"
+    assert mot(conn, "SELECT COUNT(*) FROM ho_so_thue WHERE yeu_cau_thue_id=?", ds[1])[0] == 0
     client.post("/dang-xuat")
-    tok_a = mot(conn, "SELECT ma_truy_cap FROM ho_so_thue hs JOIN can_ho c ON c.id=hs.can_ho_id WHERE c.ma_can_ho='A-0105' ORDER BY hs.id LIMIT 1")[0]
-    tok_b = mot(conn, "SELECT ma_truy_cap FROM ho_so_thue hs JOIN can_ho c ON c.id=hs.can_ho_id WHERE c.ma_can_ho='A-0105' ORDER BY hs.id DESC LIMIT 1")[0]
-    for tok in (tok_a, tok_b):
-        client.post(f"/ho-so/{tok}", data=HO_SO)
-    client.post(f"/ho-so/{tok_a}/xac-nhan", data={"dong_y": "1", "phien_ban": "v1.0"})
-    t = client.post(f"/ho-so/{tok_b}/xac-nhan", data={"dong_y": "1", "phien_ban": "v1.0"}, follow_redirects=True).get_data(as_text=True)
-    assert "Phòng vừa được giữ hoặc cho thuê" in t
+    tok = mot(conn, "SELECT ma_truy_cap FROM ho_so_thue WHERE yeu_cau_thue_id=?", ds[0])[0]
+    client.post(f"/ho-so/{tok}", data=HO_SO)
+    client.post(f"/ho-so/{tok}/xac-nhan", data={"dong_y": "1", "phien_ban": "v1.1"})
     assert mot(conn, "SELECT COUNT(*) FROM hop_dong h JOIN can_ho c ON c.id=h.can_ho_id WHERE c.ma_can_ho='A-0105'")[0] == 1
+    # Hủy yêu cầu đã nhận cọc (chưa lập hợp đồng) trả phòng về Trống
+    _, yc3 = dat_lich(client, conn, "A-0204")
+    login("ql01")
+    client.post(f"/quan-ly/yeu-cau-thue/{yc3}/hen-lich", data={"lich_hen": MAI})
+    client.post(f"/quan-ly/yeu-cau-thue/{yc3}/ket-qua", data={"ket_qua": "DongYThue"})
+    client.post(f"/quan-ly/yeu-cau-thue/{yc3}/nhan-coc", data={})
+    assert mot(conn, "SELECT trang_thai FROM can_ho WHERE ma_can_ho='A-0204'")[0] == "DangGiu"
+    client.post(f"/quan-ly/yeu-cau-thue/{yc3}/huy", data={"ly_do": "Khách đổi ý, hoàn cọc"})
+    assert mot(conn, "SELECT trang_thai FROM can_ho WHERE ma_can_ho='A-0204'")[0] == "Trong"
 
 
 # ---------------------------------------------------------------- Hóa đơn tháng
@@ -289,10 +313,12 @@ def test_TC_PSE_12_ba_tinh_huong_hoa_don_demo(client, conn, login):
 
 # ---------------------------------------------------------------- QR và ghi nhận thanh toán
 def test_TC_PSE_13_qr_demo_va_doi_soat_khong_ghi_trung(client, conn, login):
-    hid = mot(conn, "SELECT id FROM hoa_don WHERE ma_hoa_don='HDN-202612-B-0117'")[0]
+    hid, tong = mot(conn, "SELECT id, tong_tien FROM hoa_don WHERE ma_hoa_don='HDN-202612-B-0117'")
+    assert tong == round(14_500_000 * 28 / 31)              # HD07 thuê từ 04/12: tiền phòng 28/31 ngày, 0 kWh (BUG-02)
+    tien = f"{tong:,}".replace(",", ".")
     login("kh07")
     t = client.get(f"/hoa-don/{hid}").get_data(as_text=True)
-    assert "QR demo" in t and "14.500.000 đ" in t and "PSE 202612 B0117" in t and ">Thanh toán<" in t
+    assert "QR demo" in t and f"{tien} đ" in t and "PSE 202612 B0117" in t and ">Thanh toán<" in t
     svg = client.get(f"/hoa-don/{hid}/qr.svg")
     assert svg.status_code == 200 and svg.mimetype == "image/svg+xml"
     assert mot(conn, "SELECT trang_thai FROM hoa_don WHERE id=?", hid)[0] == "ChuaThanhToan"     # mở QR không đổi trạng thái
@@ -303,10 +329,10 @@ def test_TC_PSE_13_qr_demo_va_doi_soat_khong_ghi_trung(client, conn, login):
     assert client.get(f"/hoa-don/{hid}").status_code == 403                                  # tòa B
     client.post("/dang-xuat")
     login("ql02")
-    du = {"ma_giao_dich": "FT26337ABC", "so_tien": "14500000", "ngay": date.today().isoformat(), "nguon": "QuanLyDoiSoat"}
+    du = {"ma_giao_dich": "FT26337ABC", "so_tien": str(tong), "ngay": date.today().isoformat(), "nguon": "QuanLyDoiSoat"}
     client.post(f"/hoa-don/{hid}/doi-soat", data=du)
     client.post(f"/hoa-don/{hid}/doi-soat", data=du)                                         # gửi lặp lại
-    assert mot(conn, "SELECT COUNT(*), SUM(so_tien) FROM thanh_toan WHERE hoa_don_id=?", hid)[:] == (1, 14_500_000)
+    assert mot(conn, "SELECT COUNT(*), SUM(so_tien) FROM thanh_toan WHERE hoa_don_id=?", hid)[:] == (1, tong)
     tt = mot(conn, "SELECT * FROM thanh_toan WHERE hoa_don_id=?", hid)
     assert (tt["ma_giao_dich"], tt["nguon_xac_nhan"]) == ("FT26337ABC", "QuanLyDoiSoat") and tt["thoi_diem_ghi"]
     assert mot(conn, "SELECT trang_thai FROM hoa_don WHERE id=?", hid)[0] == "DaThanhToan"
@@ -370,10 +396,289 @@ def test_TC_PSE_16_luong_day_du_bang_giao_dien(client, conn, login):
                                                     "don_gia_dien": "3800", "han_thanh_toan": "2026-12-15", "hanh_dong": "luu"})
     hid = int(r.headers["Location"].rsplit("/", 1)[1])
     client.post(f"/quan-ly/hoa-don-thang/{hid}/phat-hanh")
-    assert mot(conn, "SELECT tong_tien FROM hoa_don WHERE id=?", hid)[0] == 10_500_000 + 60 * 3800
+    # HD02 bắt đầu 05/12: tiền phòng 27/31 ngày (cùng công thức luồng điện nước – BUG-01/02) + 60 kWh
+    assert mot(conn, "SELECT tong_tien FROM hoa_don WHERE id=?", hid)[0] == round(10_500_000 * 27 / 31) + 60 * 3800
     t = client.get(f"/hoa-don/{hid}").get_data(as_text=True)
     m = re.search(r'name="ma_giao_dich" value="(DEMO-[^"]+)"', t)
-    client.post(f"/hoa-don/{hid}/doi-soat", data={"ma_giao_dich": m.group(1), "so_tien": str(10_728_000),
+    client.post(f"/hoa-don/{hid}/doi-soat", data={"ma_giao_dich": m.group(1), "so_tien": str(round(10_500_000 * 27 / 31) + 60 * 3800),
                                                   "ngay": date.today().isoformat(), "nguon": "MoPhongDemo"})
     assert mot(conn, "SELECT trang_thai FROM hoa_don WHERE id=?", hid)[0] == "DaThanhToan"
     assert mot(conn, "SELECT nguon_xac_nhan FROM thanh_toan WHERE hoa_don_id=?", hid)[0] == "MoPhongDemo"
+
+
+# ---------------------------------------------------------------- Gửi email (SMTP giả – không gửi thư thật)
+class SMTPGia:
+    """Thay smtplib.SMTP: ghi lại thư thay vì gửi. `loi` = ngoại lệ ném ra khi gửi (mô phỏng máy chủ thư lỗi)."""
+    thu, dang_nhap, loi = [], [], None
+
+    def __init__(self, may_chu, cong, timeout=None):
+        self.may_chu, self.cong = may_chu, cong
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def starttls(self, context=None):
+        pass
+
+    def login(self, ten, mat_khau):
+        SMTPGia.dang_nhap.append(ten)
+
+    def send_message(self, thu):
+        if SMTPGia.loi:
+            raise SMTPGia.loi
+        SMTPGia.thu.append(thu)
+
+
+@pytest.fixture
+def smtp(app, monkeypatch):
+    import smtplib
+    SMTPGia.thu, SMTPGia.dang_nhap, SMTPGia.loi = [], [], None
+    monkeypatch.setattr(smtplib, "SMTP", SMTPGia)
+    app.config.update(MAIL_SERVER="smtp.may-chu-thu.vn", MAIL_PORT=587, MAIL_USERNAME="gui@may-chu-thu.vn", MAIL_PASSWORD="khong-dung")
+    return SMTPGia
+
+
+def test_TC_PSE_17_xac_nhan_lich_gui_email_that_khi_co_smtp(client, conn, login, smtp):
+    cid = mot(conn, "SELECT id FROM can_ho WHERE ma_can_ho='A-0102'")[0]
+    r = client.post(f"/can-ho/{cid}/hen-xem", data={"ho_ten": "Lê Văn Khách", "so_dien_thoai": "0912000111",
+                                                   "email": "khach.that@mail-khach.vn", "thoi_gian": MAI})
+    yc = mot(conn, "SELECT id FROM yeu_cau_thue WHERE ma_tra_cuu=?", ma_tra_cuu_tu(r))[0]
+    assert smtp.thu == []                                                     # đặt lịch chưa gửi gì
+    login("ql01")
+    r = client.post(f"/quan-ly/yeu-cau-thue/{yc}/hen-lich", data={"lich_hen": MAI}, follow_redirects=True)
+    assert "Đã gửi email thông báo tới khach.that@mail-khach.vn" in r.get_data(as_text=True)
+    assert len(smtp.thu) == 1 and smtp.dang_nhap == ["gui@may-chu-thu.vn"]
+    thu = smtp.thu[0]
+    assert thu["To"] == "khach.that@mail-khach.vn" and thu["Subject"] == "Xác nhận lịch xem phòng A-0102"
+    van_ban = thu.get_body(("plain",)).get_content()
+    assert "Lịch xem phòng A-0102 lúc" in van_ban and "https://www.google.com/maps/search/?api=1&query=34+Tr" in van_ban
+    assert '<a href="https://www.google.com/maps/search/?api=1&amp;query=' in thu.get_body(("html",)).get_content()
+    tb = mot(conn, "SELECT * FROM thong_bao WHERE yeu_cau_thue_id=? AND loai='LichXem'", yc)
+    assert (tb["kenh"], tb["trang_thai_gui"], tb["loi_gui"]) == ("Email", "DaGuiEmail", None) and tb["thoi_diem_gui"]
+    assert "Thời hạn thuê tối thiểu 3 tháng" in van_ban and "Đặt cọc trước 1 tháng tiền thuê = 4.200.000 đ" in van_ban
+    assert "cuối mỗi tháng thanh toán tiền thuê cùng tiền điện, tiền nước" in van_ban
+    # Đồng ý thuê → email hướng dẫn đặt cọc; nhận cọc → email mời điền hồ sơ
+    client.post(f"/quan-ly/yeu-cau-thue/{yc}/ket-qua", data={"ket_qua": "DongYThue"})
+    coc = smtp.thu[1].get_body(("plain",)).get_content()
+    assert len(smtp.thu) == 2 and smtp.thu[1]["Subject"] == "Đặt cọc giữ phòng A-0102" and "4.200.000 đ" in coc and "/tra-cuu/" in coc
+    client.post(f"/quan-ly/yeu-cau-thue/{yc}/nhan-coc", data={"ma_gd": "FT26337"})
+    moi = smtp.thu[2].get_body(("plain",)).get_content()
+    assert len(smtp.thu) == 3 and "/ho-so/" in moi and "đã ghi nhận tiền cọc 4.200.000 đ" in moi
+
+
+def test_TC_PSE_18_gui_loi_khong_hong_thao_tac_va_gui_lai(client, conn, login, smtp):
+    import smtplib
+    cid = mot(conn, "SELECT id FROM can_ho WHERE ma_can_ho='A-0103'")[0]
+    r = client.post(f"/can-ho/{cid}/hen-xem", data={"ho_ten": "Lê Văn Khách", "so_dien_thoai": "0912000111",
+                                                   "email": "khach.that@mail-khach.vn", "thoi_gian": MAI})
+    yc = mot(conn, "SELECT id FROM yeu_cau_thue WHERE ma_tra_cuu=?", ma_tra_cuu_tu(r))[0]
+    smtp.loi = smtplib.SMTPAuthenticationError(535, b"Username and Password not accepted")
+    login("ql01")
+    r = client.post(f"/quan-ly/yeu-cau-thue/{yc}/hen-lich", data={"lich_hen": MAI}, follow_redirects=True)
+    assert "Gửi email lỗi" in r.get_data(as_text=True)
+    assert mot(conn, "SELECT trang_thai FROM yeu_cau_thue WHERE id=?", yc)[0] == "DaHenLich"   # thao tác chính vẫn thành công
+    tb = mot(conn, "SELECT * FROM thong_bao WHERE yeu_cau_thue_id=?", yc)
+    assert tb["trang_thai_gui"] == "GuiEmailLoi" and "535" in tb["loi_gui"]          # không ghi “đã gửi”
+    trang = client.get("/quan-ly/thong-bao").get_data(as_text=True)
+    assert "Gửi email lỗi" in trang and f"/quan-ly/thong-bao/{tb['id']}/gui-lai" in trang
+    smtp.loi = None
+    r = client.post(f"/quan-ly/thong-bao/{tb['id']}/gui-lai", follow_redirects=True)
+    assert "Đã gửi email tới khach.that@mail-khach.vn" in r.get_data(as_text=True)
+    tb = mot(conn, "SELECT * FROM thong_bao WHERE id=?", tb["id"])
+    assert (tb["trang_thai_gui"], tb["loi_gui"]) == ("DaGuiEmail", None) and len(smtp.thu) == 1
+    client.post("/dang-xuat")
+    login("ql02")                                                             # quản lý tòa khác không gửi lại được
+    assert client.post(f"/quan-ly/thong-bao/{tb['id']}/gui-lai").status_code == 403
+
+
+def test_TC_PSE_19_khong_gui_ten_mien_demo_va_khi_chua_cau_hinh(client, conn, login, app, smtp):
+    ma, yc = dat_lich(client, conn, "A-0104")                                 # email nhung.demo@example.com
+    login("ql01")
+    client.post(f"/quan-ly/yeu-cau-thue/{yc}/hen-lich", data={"lich_hen": MAI})
+    assert smtp.thu == [] and mot(conn, "SELECT trang_thai_gui FROM thong_bao WHERE yeu_cau_thue_id=?", yc)[0] == "LuuTrongUngDung"
+    app.config["MAIL_SERVER"] = None                                          # chưa cấu hình → không gửi, không báo đã gửi
+    cid = mot(conn, "SELECT id FROM can_ho WHERE ma_can_ho='A-0105'")[0]
+    client.post("/dang-xuat")
+    r = client.post(f"/can-ho/{cid}/hen-xem", data={"ho_ten": "Lê Văn Khách", "so_dien_thoai": "0912000111",
+                                                   "email": "khach.that@mail-khach.vn", "thoi_gian": MAI})
+    yc2 = mot(conn, "SELECT id FROM yeu_cau_thue WHERE ma_tra_cuu=?", ma_tra_cuu_tu(r))[0]
+    login("ql01")
+    r = client.post(f"/quan-ly/yeu-cau-thue/{yc2}/hen-lich", data={"lich_hen": MAI}, follow_redirects=True)
+    assert "chưa cấu hình email nên chưa gửi email" in r.get_data(as_text=True)
+    assert smtp.thu == [] and mot(conn, "SELECT trang_thai_gui FROM thong_bao WHERE yeu_cau_thue_id=?", yc2)[0] == "LuuTrongUngDung"
+
+
+def test_TC_PSE_20_giao_dich_loi_khong_gui_email(client, conn, login, smtp):
+    """Thông báo tạo trong giao dịch bị ROLLBACK không còn trong CSDL → không gửi."""
+    from app.services import email_gui
+    cfg = email_gui.cau_hinh({"MAIL_SERVER": "smtp.may-chu-thu.vn", "MAIL_USERNAME": "gui@may-chu-thu.vn", "MAIL_PASSWORD": "khong-dung"})
+    assert email_gui.gui_hang_cho(conn, {"MAIL_SERVER": "smtp.may-chu-thu.vn", "MAIL_USERNAME": "gui@may-chu-thu.vn", "MAIL_PASSWORD": "khong-dung"}, [999999]) == {999999: None}
+    assert smtp.thu == [] and cfg["cong"] == 587
+    assert email_gui.gui_duoc("a@b.vn") and not email_gui.gui_duoc("a@example.com") and not email_gui.gui_duoc("0912345678")
+
+
+def test_TC_PSE_21_co_ten_dang_nhap_smtp_nhung_chua_co_mat_khau_coi_nhu_chua_cau_hinh():
+    from app.services import email_gui
+    assert email_gui.cau_hinh({"MAIL_SERVER": "smtp.gmail.com", "MAIL_USERNAME": "a@gmail.com", "MAIL_PASSWORD": ""}) is None
+    assert email_gui.cau_hinh({"MAIL_SERVER": "smtp.gmail.com", "MAIL_USERNAME": "a@gmail.com", "MAIL_PASSWORD": "x"}) is not None
+
+
+def test_TC_PSE_22_sau_khi_xem_khach_tu_tra_loi_dong_y_thue(client, conn, login):
+    """Hẹn lịch → thông báo; quản lý đánh dấu đã xem → khách nhận câu hỏi; khách đồng ý → tự mở hồ sơ + gửi link."""
+    ma, yc = dat_lich(client, conn)
+    login("ql01")
+    client.post(f"/quan-ly/yeu-cau-thue/{yc}/hen-lich", data={"lich_hen": MAI})
+    assert mot(conn, "SELECT COUNT(*) FROM thong_bao WHERE yeu_cau_thue_id=? AND tieu_de LIKE 'Xác nhận lịch%'", yc)[0] == 1
+    r = client.post(f"/quan-ly/yeu-cau-thue/{yc}/ket-qua", data={"ket_qua": "DaXem"}, follow_redirects=True)
+    assert "Chưa tới giờ hẹn" in r.get_data(as_text=True)                       # chưa tới giờ xem thì chưa đánh dấu
+    conn.execute("UPDATE yeu_cau_thue SET lich_hen='2026-01-01T09:00' WHERE id=?", (yc,))
+    client.post(f"/quan-ly/yeu-cau-thue/{yc}/ket-qua", data={"ket_qua": "DaXem"})
+    assert mot(conn, "SELECT trang_thai FROM yeu_cau_thue WHERE id=?", yc)[0] == "DaXem"
+    hoi = mot(conn, "SELECT * FROM thong_bao WHERE yeu_cau_thue_id=? AND tieu_de LIKE 'Bạn có đồng ý thuê%'", yc)
+    assert hoi and f"/tra-cuu/{ma}" in hoi["lien_ket"] and hoi["dia_chi_nhan"] == "nhung.demo@example.com"
+    assert mot(conn, "SELECT COUNT(*) FROM ho_so_thue WHERE yeu_cau_thue_id=?", yc)[0] == 0     # chưa mở hồ sơ
+    client.post("/dang-xuat")
+    t = client.get(f"/tra-cuu/{ma}").get_data(as_text=True)
+    assert "Bạn có đồng ý thuê phòng A-0102 không?" in t and "Đồng ý thuê" in t
+    assert "Điều kiện thuê" in t and "tối thiểu 3 tháng" in t and "can_ho/mac_dinh.svg" in t        # hình phòng + điều kiện
+    t = client.post(f"/tra-cuu/{ma}/tra-loi", data={"tra_loi": "dong_y"}, follow_redirects=True).get_data(as_text=True)
+    assert "Tôi đã đọc và đồng ý điều kiện thuê" in t and mot(conn, "SELECT trang_thai FROM yeu_cau_thue WHERE id=?", yc)[0] == "DaXem"
+    t = client.post(f"/tra-cuu/{ma}/tra-loi", data={"tra_loi": "dong_y", "dong_y_dieu_kien": "1"},
+                    follow_redirects=True).get_data(as_text=True)
+    assert "Đặt cọc giữ phòng A-0102" in t and "data:image/svg+xml;base64," in t and "4.200.000 đ" in t
+    y = mot(conn, "SELECT * FROM yeu_cau_thue WHERE id=?", yc)
+    assert (y["trang_thai"], y["trang_thai_coc"], y["tien_coc_dat"], y["khach_tu_tra_loi"]) == ("ChoCoc", "ChoChuyen", 4_200_000, 1)
+    assert y["noi_dung_ck_coc"].startswith("COC LX") and len(y["noi_dung_ck_coc"]) <= 25
+    assert mot(conn, "SELECT COUNT(*) FROM ho_so_thue WHERE yeu_cau_thue_id=?", yc)[0] == 0     # chưa cọc thì chưa mở hồ sơ
+    assert mot(conn, "SELECT COUNT(*) FROM thong_bao WHERE yeu_cau_thue_id=? AND loai='ThanhToan'", yc)[0] == 1
+    client.post(f"/tra-cuu/{ma}/bao-chuyen-coc")
+    assert mot(conn, "SELECT trang_thai_coc FROM yeu_cau_thue WHERE id=?", yc)[0] == "DaBaoChuyen"
+    assert "Bạn đã báo chuyển khoản" in client.get(f"/tra-cuu/{ma}").get_data(as_text=True)
+    # Quản lý đối soát → xác nhận nhận cọc → giữ phòng, mở hồ sơ, gửi link
+    login("ql01")
+    assert "Đã nhận tiền cọc – gửi link hồ sơ" in client.get(f"/quan-ly/yeu-cau-thue/{yc}").get_data(as_text=True)
+    client.post(f"/quan-ly/yeu-cau-thue/{yc}/nhan-coc", data={"ma_gd": "FT26337001"})
+    client.post(f"/quan-ly/yeu-cau-thue/{yc}/nhan-coc", data={"ma_gd": "FT26337001"})                 # bấm lặp lại
+    client.post("/dang-xuat")
+    y = mot(conn, "SELECT * FROM yeu_cau_thue WHERE id=?", yc)
+    assert (y["trang_thai"], y["trang_thai_coc"], y["ma_gd_coc"]) == ("DongYThue", "DaNhan", "FT26337001")
+    assert mot(conn, "SELECT trang_thai FROM can_ho WHERE ma_can_ho='A-0102'")[0] == "DangGiu"
+    hs = mot(conn, "SELECT * FROM ho_so_thue WHERE yeu_cau_thue_id=?", yc)
+    moi = mot(conn, "SELECT * FROM thong_bao WHERE yeu_cau_thue_id=? AND loai='HoSo'", yc)
+    assert hs and hs["ma_truy_cap"] in moi["lien_ket"] and "đã ghi nhận tiền cọc" in moi["noi_dung"]
+    assert "Điền hồ sơ thuê" in client.get(f"/tra-cuu/{ma}").get_data(as_text=True)
+    assert mot(conn, "SELECT COUNT(*) FROM ho_so_thue WHERE yeu_cau_thue_id=?", yc)[0] == 1
+    # Thời hạn thuê dưới 3 tháng bị từ chối
+    t = client.post(f"/ho-so/{hs['ma_truy_cap']}", data=dict(HO_SO, thoi_han_thang="2")).get_data(as_text=True)
+    assert "Thời hạn thuê tối thiểu 3 tháng" in t
+
+
+def test_TC_PSE_23_khach_tra_loi_khong_thue(client, conn, login):
+    ma, yc = dat_lich(client, conn)
+    login("ql01")
+    client.post(f"/quan-ly/yeu-cau-thue/{yc}/hen-lich", data={"lich_hen": MAI})
+    conn.execute("UPDATE yeu_cau_thue SET lich_hen='2026-01-01T09:00' WHERE id=?", (yc,))
+    client.post(f"/quan-ly/yeu-cau-thue/{yc}/ket-qua", data={"ket_qua": "DaXem"})
+    client.post("/dang-xuat")
+    client.post(f"/tra-cuu/{ma}/tra-loi", data={"tra_loi": "khong", "ly_do": "Giá cao"})
+    y = mot(conn, "SELECT * FROM yeu_cau_thue WHERE id=?", yc)
+    assert (y["trang_thai"], y["ly_do_huy"], y["khach_tu_tra_loi"]) == ("KhongThue", "Giá cao", 1)
+    assert mot(conn, "SELECT COUNT(*) FROM ho_so_thue WHERE yeu_cau_thue_id=?", yc)[0] == 0
+    # Trả lời khi chưa tới bước → từ chối
+    ma2, yc2 = dat_lich(client, conn, "A-0103")
+    r = client.post(f"/tra-cuu/{ma2}/tra-loi", data={"tra_loi": "dong_y"}, follow_redirects=True)
+    assert "không ở bước chờ bạn trả lời" in r.get_data(as_text=True)
+
+
+def test_TC_PSE_24_thu_co_date_va_message_id_de_khong_hong_dkim():
+    from app.services import email_gui
+    thu = email_gui.tao_thu({"nguoi_gui": "gui@gmail.com"}, "nhan@gmail.com", "Tiêu đề", "Nội dung", None)
+    assert thu["Date"] and thu["Message-ID"].startswith("<") and "\n" not in thu.as_string().split("To:")[0].strip()
+
+
+def test_TC_PSE_25_link_gui_khach_dung_dia_chi_cong_khai_de_mo_tren_dien_thoai(client, conn, login):
+    client.application.config["URL_CONG_KHAI"] = "https://canho-demo.ngrok-free.app"
+    ma, yc = dat_lich(client, conn)
+    login("ql01")
+    client.post(f"/quan-ly/yeu-cau-thue/{yc}/hen-lich", data={"lich_hen": MAI})
+    conn.execute("UPDATE yeu_cau_thue SET lich_hen='2026-01-01T09:00' WHERE id=?", (yc,))
+    client.post(f"/quan-ly/yeu-cau-thue/{yc}/ket-qua", data={"ket_qua": "DaXem"})
+    client.post("/dang-xuat")
+    client.post(f"/tra-cuu/{ma}/tra-loi", data={"tra_loi": "dong_y", "dong_y_dieu_kien": "1"})
+    login("ql01")
+    client.post(f"/quan-ly/yeu-cau-thue/{yc}/nhan-coc", data={})
+    ds = [r[0] for r in conn.execute("SELECT lien_ket FROM thong_bao WHERE yeu_cau_thue_id=? AND loai IN ('LichXem','ThanhToan','HoSo') "
+                                     "AND lien_ket NOT LIKE '%google.com%'", (yc,))]
+    assert len(ds) == 3 and all(l.startswith("https://canho-demo.ngrok-free.app/") for l in ds)
+    assert not any("localhost" in l for l in ds)
+
+
+def test_TC_PSE_26_moi_dong_thu_toi_da_76_ky_tu_de_dkim_khong_hong():
+    """RFC 2045: dòng mã hóa ≤ 76 ký tự. Dòng dài hơn bị máy chủ gói lại sau khi ký DKIM → Gmail chặn (550 5.7.30)."""
+    import email as _email
+    from email import policy as _pol
+    from app.services import email_gui
+    tieu_de = "Ký hợp đồng thành công – tài khoản khách thuê phòng A-0201"
+    noi_dung = ("Lịch xem phòng A-0103 lúc 2026-12-05 10:00. Điểm hẹn tại 34 Trần Phú, Hà Đông, Hà Nội. Google Maps "
+                "https://www.google.com/maps/search/?api=1&query=34+Tr%E1%BA%A7n+Ph%C3%BA%2C+H%C3%A0+%C4%90%C3%B4ng\n" * 3)
+    thu = email_gui.tao_thu({"nguoi_gui": "gui@gmail.com"}, "nhan@gmail.com", tieu_de, noi_dung, None)
+    tho = thu.as_bytes()
+    dau, than = tho.split(b"\n\n", 1)
+    assert max(len(d) for d in than.split(b"\n")) <= 76 and max(len(d) for d in dau.split(b"\n")) <= 998
+    doc = _email.message_from_bytes(tho, policy=_pol.default)
+    assert doc["Subject"] == tieu_de and noi_dung in doc.get_body(("plain",)).get_content()
+
+
+# ---------------------------------------------------------------- Ngân hàng báo có tiền cọc (webhook SePay)
+def _cho_coc(client, conn, login, ma_phong="A-0102"):
+    ma, yc = dat_lich(client, conn, ma_phong)
+    login("ql01")
+    client.post(f"/quan-ly/yeu-cau-thue/{yc}/hen-lich", data={"lich_hen": MAI})
+    client.post(f"/quan-ly/yeu-cau-thue/{yc}/ket-qua", data={"ket_qua": "DongYThue"})
+    client.post("/dang-xuat")
+    return ma, yc, mot(conn, "SELECT * FROM yeu_cau_thue WHERE id=?", yc)
+
+
+def _bao_co(client, nd, so_tien, ma_gd="FT2603381234", khoa="khoa-test"):
+    return client.post("/webhook/ngan-hang", without_csrf=True, headers={"Authorization": f"Apikey {khoa}"},
+                       json={"id": 9001, "gateway": "Techcombank", "transactionDate": "2026-12-03 19:30:00",
+                             "accountNumber": "", "content": nd, "transferType": "in", "transferAmount": so_tien,
+                             "referenceCode": ma_gd, "description": f"BankAPINotify {nd}"})
+
+
+def test_TC_PSE_27_ngan_hang_bao_co_tu_ghi_nhan_coc(app, client, conn, login):
+    app.config["NGAN_HANG_WEBHOOK_KEY"] = "khoa-test"
+    ma, yc_id, yc = _cho_coc(client, conn, login)
+    assert client.get(f"/tra-cuu/{ma}/trang-thai.json").get_json() == {"trang_thai": "ChoCoc", "trang_thai_coc": "ChoChuyen"}
+    assert _bao_co(client, yc["noi_dung_ck_coc"], yc["tien_coc_dat"], khoa="sai").status_code == 401
+    # ngân hàng viết liền, chữ thường, kèm tiền tố – vẫn khớp "COC LX.. A0102"
+    nd = "MBVCB.123 " + yc["noi_dung_ck_coc"].replace(" ", "").lower() + " chuyen tien"
+    r = _bao_co(client, nd, yc["tien_coc_dat"])
+    assert r.status_code == 200 and r.get_json()["ket_qua"] == "da_nhan_coc"
+    y = mot(conn, "SELECT * FROM yeu_cau_thue WHERE id=?", yc_id)
+    assert (y["trang_thai"], y["trang_thai_coc"], y["ma_gd_coc"], y["nguoi_nhan_coc"]) == ("DongYThue", "DaNhan", "FT2603381234", None)
+    assert mot(conn, "SELECT trang_thai FROM can_ho WHERE id=?", y["can_ho_id"])[0] == "DangGiu"
+    assert mot(conn, "SELECT COUNT(*) FROM ho_so_thue WHERE yeu_cau_thue_id=?", yc_id)[0] == 1
+    assert mot(conn, "SELECT COUNT(*) FROM thong_bao WHERE yeu_cau_thue_id=? AND loai='HoSo'", yc_id)[0] == 1
+    # gửi lặp cùng giao dịch: không mở hồ sơ thứ hai
+    assert _bao_co(client, nd, yc["tien_coc_dat"]).get_json()["ket_qua"] == "da_xu_ly"
+    assert mot(conn, "SELECT COUNT(*) FROM ho_so_thue WHERE yeu_cau_thue_id=?", yc_id)[0] == 1
+    assert client.get(f"/tra-cuu/{ma}/trang-thai.json").get_json()["trang_thai"] == "DongYThue"
+
+
+def test_TC_PSE_28_ngan_hang_bao_thieu_tien_hoac_khong_khop(app, client, conn, login):
+    app.config["NGAN_HANG_WEBHOOK_KEY"] = "khoa-test"
+    ma, yc_id, yc = _cho_coc(client, conn, login)
+    assert _bao_co(client, "chuyen tien an trua", 50_000, ma_gd="FT1").get_json()["ket_qua"] == "khong_khop"
+    kq = _bao_co(client, yc["noi_dung_ck_coc"], yc["tien_coc_dat"] - 1, ma_gd="FT2").get_json()
+    assert kq["ket_qua"] == "thieu_tien"
+    y = mot(conn, "SELECT * FROM yeu_cau_thue WHERE id=?", yc_id)
+    assert (y["trang_thai"], y["trang_thai_coc"], y["ma_gd_coc"]) == ("ChoCoc", "DaBaoChuyen", "FT2")   # quản lý xử lý tay
+    assert mot(conn, "SELECT COUNT(*) FROM ho_so_thue WHERE yeu_cau_thue_id=?", yc_id)[0] == 0
+
+
+def test_TC_PSE_29_webhook_tat_khi_chua_cau_hinh_khoa(client):
+    assert client.post("/webhook/ngan-hang", without_csrf=True, json={}).status_code == 404

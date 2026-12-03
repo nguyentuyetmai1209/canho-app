@@ -2,7 +2,7 @@
 {% from "_macro.html" import nhan with context %}
 {% block title %}Yêu cầu {{ yc.ma_tra_cuu }}{% endblock %}
 {% block content %}
-{% set buoc = {'ChoXacNhan': 2, 'DaHenLich': 2, 'DongYThue': 3, 'DaChot': 3, 'ChoKy': 5, 'DaKy': 6}.get(yc.trang_thai, 2) %}
+{% set buoc = {'ChoXacNhan': 2, 'DaHenLich': 2, 'DaXem': 3, 'ChoCoc': 3, 'DongYThue': 4, 'DaChot': 4, 'ChoKy': 6, 'DaKy': 7}.get(yc.trang_thai, 2) %}
 {% if yc.trang_thai not in ('DaHuy', 'KhongThue') %}{% include "_cac_buoc.html" %}{% endif %}
 <div class="the nhan-manh">
   <div class="tieu-de-trang" style="margin-bottom:8px">
@@ -12,7 +12,57 @@
   {% if yc.trang_thai == 'DaHuy' %}<div class="thong-bao loi">Lịch xem đã hủy{% if yc.ly_do_huy %}: {{ yc.ly_do_huy }}{% endif %}.</div>
   {% elif yc.trang_thai == 'KhongThue' %}<div class="thong-bao tin">Đã ghi nhận bạn không thuê phòng này sau khi xem. Cảm ơn bạn đã quan tâm.</div>
   {% elif yc.trang_thai == 'ChoXacNhan' %}<p>Người quản lý tòa sẽ xác nhận hoặc đổi lịch. Thông báo xác nhận sẽ hiện ở đây kèm địa chỉ và link Google Maps.</p>
-  {% elif yc.trang_thai == 'DaHenLich' %}<p>Lịch đã được xác nhận. Sau buổi xem, nếu bạn đồng ý thuê, người quản lý sẽ mở bước điền hồ sơ.</p>
+  {% elif yc.trang_thai == 'DaHenLich' %}<p>Lịch đã được xác nhận. Sau buổi xem, bạn sẽ nhận thông báo hỏi có đồng ý thuê không.</p>
+  {% elif yc.trang_thai == 'DaXem' %}
+  <div class="tra-loi-xem">
+    <h2>Bạn có đồng ý thuê phòng {{ yc.ma_can_ho }} không?</h2>
+    <figure class="xac-nhan-phong">
+      <img src="{{ anh_tinh(yc.anh or 'can_ho/mac_dinh.svg') }}" alt="Hình minh họa phòng {{ yc.ma_can_ho }}" width="320" height="200">
+      <figcaption><strong>Phòng {{ yc.ma_can_ho }}</strong>{% if yc.loai %} · {{ yc.loai }}{% endif %}<br>
+        {{ yc.ten_toa }} · {{ '%g' % yc.dien_tich }} m² · <strong>{{ yc.gia_niem_yet|vnd }}</strong>/tháng</figcaption>
+    </figure>
+    <div class="dieu-kien-thue" role="group" aria-labelledby="dk-tieu-de">
+      <h3 id="dk-tieu-de">Điều kiện thuê</h3>
+      <ul>
+        <li><span class="dk-so" aria-hidden="true">{{ chinh_sach.THOI_HAN_TOI_THIEU_THANG }}+</span><span>{{ dieu_kien[0] }}</span></li>
+        <li><span class="dk-so" aria-hidden="true">{{ chinh_sach.SO_THANG_COC }}</span><span>{{ dieu_kien[1] }}</span></li>
+        <li><span class="dk-so" aria-hidden="true">⚡</span><span>{{ dieu_kien[2] }}</span></li>
+      </ul>
+    </div>
+    <form method="post" action="{{ url_for('cong_khai.tra_loi_sau_xem', ma=yc.ma_tra_cuu) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="dong-y-dk"><input type="checkbox" name="dong_y_dieu_kien" value="1" required> Tôi đã đọc và đồng ý điều kiện thuê trên</label>
+      <div class="nhom-nut">
+        <button class="chinh" name="tra_loi" value="dong_y">Đồng ý thuê – hiện mã QR đặt cọc</button>
+        <button class="phu" name="tra_loi" value="khong" formnovalidate onclick="return confirm('Xác nhận bạn không thuê phòng {{ yc.ma_can_ho }}?')">Không thuê</button>
+      </div>
+      <details style="margin-top:8px"><summary class="nho">Góp ý lý do không thuê (không bắt buộc)</summary>
+        <div class="truong"><label for="ly_do">Lý do</label><input id="ly_do" name="ly_do" maxlength="300" placeholder="Ví dụ: giá cao, phòng nhỏ…"></div></details>
+    </form>
+  </div>
+  {% elif yc.trang_thai == 'ChoCoc' %}
+  <div class="tra-loi-xem dat-coc">
+    <h2>Đặt cọc giữ phòng {{ yc.ma_can_ho }}</h2>
+    <p>Quét mã QR bằng ứng dụng ngân hàng – số tiền và nội dung đã điền sẵn.</p>
+    <div class="coc-qr">
+      {% if qr %}<img src="{{ qr.anh }}" alt="Mã QR chuyển khoản tiền cọc {{ yc.tien_coc_dat|vnd }}" width="220" height="220">{% endif %}
+      <dl class="ds-ngan">
+        <dt>Số tiền cọc</dt><dd><strong class="so-tien-lon">{{ yc.tien_coc_dat|vnd }}</strong> ({{ chinh_sach.SO_THANG_COC }} tháng tiền thuê)</dd>
+        {% if qr and not qr.demo %}<dt>Ngân hàng</dt><dd>{{ qr.ngan_hang }}</dd>
+        <dt>Số tài khoản</dt><dd><code>{{ qr.so_tai_khoan }}</code></dd><dt>Chủ tài khoản</dt><dd>{{ qr.chu_tai_khoan }}</dd>
+        {% else %}<dt>Ghi chú</dt><dd>Mã QR demo – chưa cấu hình tài khoản nhận tiền.</dd>{% endif %}
+        <dt>Nội dung chuyển khoản</dt><dd><code>{{ yc.noi_dung_ck_coc }}</code></dd>
+      </dl>
+    </div>
+    <p class="cho-tu-dong" data-url="{{ url_for('cong_khai.trang_thai_json', ma=yc.ma_tra_cuu) }}" data-tt="{{ yc.trang_thai }}|{{ yc.trang_thai_coc }}">
+      <span class="cham-cho" aria-hidden="true"></span> Hệ thống tự ghi nhận khi tiền vào tài khoản – trang này sẽ tự chuyển sang bước điền hồ sơ, bạn không cần làm gì thêm.</p>
+    {% if yc.trang_thai_coc == 'ChoChuyen' %}
+    <form method="post" action="{{ url_for('cong_khai.bao_chuyen_coc', ma=yc.ma_tra_cuu) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="nhom-nut"><button class="chinh">Tôi đã chuyển khoản</button></div>
+    </form>
+    {% else %}
+    <div class="thong-bao tin">Bạn đã báo chuyển khoản lúc {{ yc.thoi_diem_bao_coc|ngay }}. Khi quản lý ghi nhận tiền cọc, bạn sẽ nhận email mời điền thông tin làm hợp đồng.</div>
+    {% endif %}
+  </div>
   {% endif %}
   {% if ho_so and ho_so.trang_thai in ('ChoDien', 'DaDien') %}
     <div class="nhom-nut"><a class="nut" href="{{ url_for('cong_khai.ho_so', ma=ho_so.ma_truy_cap) }}">Điền hồ sơ thuê</a></div>
@@ -20,36 +70,15 @@
     <div class="nhom-nut"><a class="nut" href="{{ url_for('cong_khai.ho_so', ma=ho_so.ma_truy_cap) }}">Xem hồ sơ & hợp đồng PDF</a></div>
   {% endif %}
 </div>
-{% if ds_thong_bao %}
-<div class="the">
-  <h2>Thông báo cho bạn</h2>
-  <ul class="thong-bao-ds">
-  {% for t in ds_thong_bao %}
-    <li><strong>{{ t.tieu_de }}</strong> <span class="nho">· {{ t.thoi_diem|ngay }} · {{ TRANG_THAI_GUI[t.trang_thai_gui] }}</span>
-      <div>{{ t.noi_dung|lien_ket }}</div></li>
-  {% endfor %}
-  </ul>
-</div>
-{% endif %}
-
-<div class="luoi-2">
-  <div class="the">
-    <h2>Lịch xem căn</h2>
-    <dl class="chi-doc">
-      <dt>Người gửi</dt><dd>{{ yc.ho_ten }} · {{ yc.so_dien_thoai }}{% if yc.email %} · {{ yc.email }}{% endif %}</dd>
-      <dt>Thời gian bạn đề xuất</dt><dd>{{ yc.thoi_gian_muon|ngay }}</dd>
-      <dt>Lịch đã hẹn</dt><dd>{{ yc.lich_hen|ngay if yc.lich_hen else 'Chờ người quản lý xác nhận' }}</dd>
-      {% if yc.ghi_chu %}<dt>Ghi chú</dt><dd>{{ yc.ghi_chu }}</dd>{% endif %}
-    </dl>
-  </div>
-  <div class="the">
-    <h2>Phòng {{ yc.ma_can_ho }}</h2>
-    <dl class="chi-doc">
-      <dt>Địa chỉ điểm hẹn</dt><dd>{{ yc.ten_toa }}, {{ yc.dia_chi_toa }}<br><a href="{{ link_maps }}" target="_blank" rel="noopener">📍 Mở Google Maps</a></dd>
-      <dt>Diện tích</dt><dd>{{ '%g' % yc.dien_tich }} m²</dd>
-      <dt>Giá niêm yết</dt><dd>{{ yc.gia_niem_yet|vnd }} / tháng</dd>
-    </dl>
-  </div>
+<div class="the thong-tin-lich">
+  <h2>Phòng {{ yc.ma_can_ho }} · lịch xem</h2>
+  <dl class="chi-doc gon">
+    <dt>Lịch hẹn</dt><dd>{{ yc.lich_hen|ngay if yc.lich_hen else 'Chờ quản lý xác nhận (bạn đề xuất ' ~ (yc.thoi_gian_muon|ngay) ~ ')' }}</dd>
+    <dt>Điểm hẹn</dt><dd>{{ yc.ten_toa }}, {{ yc.dia_chi_toa }}<br><a href="{{ link_maps }}" target="_blank" rel="noopener">📍 Mở Google Maps</a></dd>
+    <dt>Phòng</dt><dd>{{ '%g' % yc.dien_tich }} m² · {{ yc.gia_niem_yet|vnd }}/tháng</dd>
+    <dt>Người hẹn</dt><dd>{{ yc.ho_ten }} · <a href="tel:{{ yc.so_dien_thoai }}">{{ yc.so_dien_thoai }}</a>{% if yc.email %}<br><span class="nho">{{ yc.email }}</span>{% endif %}</dd>
+    {% if yc.ghi_chu %}<dt>Ghi chú</dt><dd>{{ yc.ghi_chu }}</dd>{% endif %}
+  </dl>
 </div>
 
 {% set hd = yc.hop_dong %}
@@ -69,5 +98,32 @@
     {% if hd.trang_thai == 'HieuLuc' %}<a class="nut phu" href="{{ url_for('auth.dang_nhap') }}">Đăng nhập</a>{% endif %}
   </div>
 </div>
+{% endif %}
+{% if ds_thong_bao %}
+<div class="the">
+  <h2>Thông báo đã gửi <span class="nho">({{ ds_thong_bao|length }})</span></h2>
+  <ul class="thong-bao-ds gon-lai">
+  {% for t in ds_thong_bao %}
+    <li><details><summary><strong>{{ t.tieu_de }}</strong><span class="nho">{{ t.thoi_diem|ngay }} · {{ TRANG_THAI_GUI[t.trang_thai_gui] }}</span></summary>
+      <div class="tb-noi-dung">{{ t.noi_dung|lien_ket }}</div></details></li>
+  {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% if yc.trang_thai == 'ChoCoc' %}
+<script>
+(function () {
+  var el = document.querySelector('.cho-tu-dong'); if (!el || !window.fetch) return;
+  var lan = 0;
+  function hoi() {
+    if (++lan > 360) return;                                   // tối đa ~30 phút
+    fetch(el.dataset.url, {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (d && (d.trang_thai + '|' + d.trang_thai_coc) !== el.dataset.tt) { location.reload(); return; }
+      setTimeout(hoi, 5000);
+    }).catch(function () { setTimeout(hoi, 10000); });
+  }
+  setTimeout(hoi, 5000);
+})();
+</script>
 {% endif %}
 {% endblock %}

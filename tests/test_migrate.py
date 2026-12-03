@@ -83,7 +83,7 @@ def test_TC_MG_04_nang_cap_tu_phien_ban_1_giu_chi_so(tmp_path):
     conn.execute("""INSERT INTO chi_so_dien_nuoc(can_ho_id, ky, ky_so, dien_cu, dien_moi, nuoc_cu, nuoc_moi, ngay_ghi, nguoi_ghi)
                     VALUES (1, '10/2026', 202610, 1000, 1120, 50, 54, '2026-10-31', 1)""")
     truoc = chup(conn)
-    assert migrate(conn) == [2, 3]
+    assert migrate(conn) == [2, 3, 4, 5, 6, 7, 8]
     r = conn.execute("SELECT * FROM chi_so_dien_nuoc").fetchone()
     assert (r["ky_so"], r["dien_moi"], r["nuoc_moi"], r["ghi_chu"]) == (202610, 1120, 54, None)
     sau = chup(conn)

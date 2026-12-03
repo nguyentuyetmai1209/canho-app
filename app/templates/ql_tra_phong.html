@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "_macro.html" import truong with context %}
+{% block title %}Trả phòng {{ hd.ma_can_ho }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('quan_ly.chi_tiet_hop_dong', hd_id=hd.id) }}">← Hợp đồng {{ hd.ma_hop_dong }}</a></p>
+<div class="tieu-de-trang"><div><h1>Trả phòng & quyết toán cọc · {{ hd.ma_can_ho }}</h1>
+  <div class="phu-de">{{ hd.ho_ten or hd.ben_b_ho_ten }} · hợp đồng {{ hd.ngay_bat_dau|ngay(false) }} – {{ hd.ngay_ket_thuc|ngay(false) }} ·
+    giá thuê {{ hd.gia_thue|vnd }} · cọc {{ hd.tien_coc|vnd }}{% if kt.ky_cuoi %} · đã lập hóa đơn tới kỳ {{ kt.ky_cuoi }}{% endif %}</div></div></div>
+
+{% if kt.hoa_don_nhap %}<div class="thong-bao loi" role="alert">Còn hóa đơn nháp {{ kt.hoa_don_nhap|join(', ') }} – phát hành hoặc xóa trước khi quyết toán.</div>{% endif %}
+
+<form method="post" novalidate id="form-tra-phong"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="luoi-2">
+<div class="the">
+  <h2>1. Ngày trả & chỉ số chốt</h2>
+  <div class="hang">
+    {{ truong('ngay_tra_phong', 'Ngày trả phòng', loi, f.get('ngay_tra_phong', ngay_hom_nay if ngay_hom_nay <= hd.ngay_ket_thuc else hd.ngay_ket_thuc), kieu='date', bat_buoc=true,
+              thuoc_tinh='min="' ~ hd.ngay_bat_dau ~ '" max="' ~ ([ngay_hom_nay, hd.ngay_ket_thuc]|min) ~ '"') }}
+  </div>
+  <div class="hang">
+    {{ truong('chi_so_dien_dau', 'Chỉ số điện lần lập hóa đơn trước (kWh)', loi, f.get('chi_so_dien_dau', kt.chi_so_dien_dau if kt.chi_so_dien_dau is not none else ''), bat_buoc=true, thuoc_tinh='inputmode="decimal"') }}
+    {{ truong('chi_so_dien_chot', 'Chỉ số điện chốt khi trả (kWh)', loi, f.get('chi_so_dien_chot'), bat_buoc=true, thuoc_tinh='inputmode="decimal"') }}
+  </div>
+  {% if kt.co_nuoc %}<div class="hang">
+    {{ truong('chi_so_nuoc_dau', 'Chỉ số nước lần trước (m³)', loi, f.get('chi_so_nuoc_dau', kt.chi_so_nuoc_dau if kt.chi_so_nuoc_dau is not none else ''), bat_buoc=true, thuoc_tinh='inputmode="decimal"') }}
+    {{ truong('chi_so_nuoc_chot', 'Chỉ số nước chốt (m³)', loi, f.get('chi_so_nuoc_chot'), bat_buoc=true, thuoc_tinh='inputmode="decimal"') }}
+  </div>{% endif %}
+  <p class="nho">Đơn giá điện {{ kt.don_gia_dien|vnd }}/kWh{% if kt.co_nuoc %} · nước {{ kt.don_gia_nuoc|vnd }}/m³{% endif %}. Tiền phòng các ngày chưa lập hóa đơn tính theo ngày thực tế; tiền phòng kỳ đã lập hóa đơn không hoàn lại.</p>
+
+  <h2>2. Biên bản kiểm tra phòng</h2>
+  <div class="cuon"><table class="bang-kiem-tra">
+    <thead><tr><th>Hạng mục</th><th>Tình trạng</th><th class="so-tien">Khấu trừ (đ)</th><th>Ghi chú</th></tr></thead>
+    <tbody id="ds-hang-muc">
+    {% for ten, tt, cp, gc in hang_muc %}
+      <tr {% if loi.get('hang_muc_' ~ loop.index0) %}class="co-loi"{% endif %}>
+        <td><input name="hang_muc" value="{{ ten }}" aria-label="Hạng mục {{ loop.index }}" maxlength="120"></td>
+        <td><select name="tinh_trang" aria-label="Tình trạng {{ loop.index }}">{% for k, v in TINH_TRANG_KT.items() %}<option value="{{ k }}" {{ 'selected' if tt == k }}>{{ v }}</option>{% endfor %}</select></td>
+        <td><input name="chi_phi" value="{{ cp }}" inputmode="numeric" class="so-tien" aria-label="Khấu trừ {{ loop.index }}"></td>
+        <td><input name="ghi_chu_hm" value="{{ gc }}" aria-label="Ghi chú {{ loop.index }}" maxlength="300">
+          {% if loi.get('hang_muc_' ~ loop.index0) %}<div class="loi-truong">{{ loi['hang_muc_' ~ loop.index0] }}</div>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <button type="button" class="phu nho-nut" onclick="themDong()">+ Thêm hạng mục</button>
+  <label style="display:flex;gap:8px;align-items:center;margin:12px 0 4px"><input type="checkbox" name="can_sua_chua" value="1" style="width:auto" {{ 'checked' if f.get('can_sua_chua') or (qt and qt.can_sua_chua) }}>
+    Căn cần sửa chữa sau khi trả (chuyển Bảo trì) – tự chọn nếu có hạng mục hư hỏng/thiếu</label>
+  {{ truong('ghi_chu', 'Ghi chú bàn giao', loi, f.get('ghi_chu'), kieu='textarea', goi_y='Ví dụ: đã nhận lại 2 chìa khóa, 1 thẻ thang máy.') }}
+  <div class="nhom-nut"><button class="phu" name="buoc" value="xem">Tính quyết toán</button></div>
+</div>
+
+<div class="the">
+  <h2>3. Quyết toán</h2>
+  {% if qt %}
+  <table class="the-bang bang-tinh"><tbody>
+    <tr><td>Tiền cọc đã thu</td><td class="so-tien">{{ qt.tien_coc|vnd }}</td></tr>
+    {% for d in qt.dong_phong %}
+    <tr><td>− Tiền phòng + dịch vụ {{ d.tu|ngay(false) }} – {{ d.den|ngay(false) }} ({{ d.so_ngay }}/{{ d.so_ngay_thang }} ngày)</td><td class="so-tien">{{ d.tien|vnd }}</td></tr>
+    {% else %}
+    <tr><td>− Tiền phòng chưa lập hóa đơn</td><td class="so-tien nho">0 đ (đã có hóa đơn tới kỳ {{ qt.ky_cuoi }})</td></tr>
+    {% endfor %}
+    <tr><td>− Điện cuối = ({{ qt.chi_so_dien_chot|so }} − {{ qt.chi_so_dien_dau|so }}) × {{ qt.don_gia_dien|vnd }}</td><td class="so-tien">{{ qt.tien_dien|vnd }}</td></tr>
+    {% if qt.co_nuoc %}<tr><td>− Nước cuối = ({{ qt.chi_so_nuoc_chot|so }} − {{ qt.chi_so_nuoc_dau|so }}) × {{ qt.don_gia_nuoc|vnd }}</td><td class="so-tien">{{ qt.tien_nuoc|vnd }}</td></tr>{% endif %}
+    <tr><td>− Công nợ hóa đơn đã phát hành ({{ qt.hoa_don_no|length }} hóa đơn)</td><td class="so-tien">{{ qt.cong_no_hoa_don|vnd }}</td></tr>
+    <tr><td>− Khấu trừ hư hỏng / thiếu ({{ qt.hang_muc|rejectattr('tinh_trang', 'equalto', 'Tot')|list|length }} hạng mục)</td><td class="so-tien">{{ qt.khau_tru_hu_hong|vnd }}</td></tr>
+    {% if qt.tien_hoan or not qt.khach_tra_them %}
+    <tr class="tong-ket tot"><td><strong>Hoàn lại cho khách</strong></td><td class="so-tien"><strong>{{ qt.tien_hoan|vnd }}</strong></td></tr>
+    {% else %}
+    <tr class="tong-ket xau"><td><strong>Khách cần trả thêm</strong></td><td class="so-tien"><strong>{{ qt.khach_tra_them|vnd }}</strong></td></tr>
+    {% endif %}
+  </tbody></table>
+  {% if qt.can_tru %}<p class="nho">Cọc được cấn trừ vào: {% for c in qt.can_tru %}{{ c.ma_hoa_don }} ({{ c.so_tien|vnd }}){{ ', ' if not loop.last }}{% endfor %}. {% if qt.khach_tra_them %}Phần hóa đơn chưa cấn trừ hết vẫn giữ công nợ để thu tiếp.{% endif %}</p>{% endif %}
+  <p class="nho">Sau khi xác nhận: hợp đồng chuyển <strong>Đã kết thúc</strong>, căn về <strong>{{ 'Bảo trì' if qt.can_sua_chua else 'Trống' }}</strong>, khách nhận thông báo quyết toán. Quyết toán và biên bản không sửa/xóa được.</p>
+  <div class="nhom-nut"><button class="chinh" name="buoc" value="lap" onclick="return confirm('Lập quyết toán và kết thúc hợp đồng {{ hd.ma_hop_dong }}? Không thể hoàn tác.')">Xác nhận quyết toán & bàn giao</button></div>
+  {% else %}
+  <p class="nho">Nhập ngày trả, chỉ số chốt và biên bản kiểm tra rồi bấm “Tính quyết toán”. Công thức:</p>
+  <p class="nho"><strong>Hoàn − Trả thêm = Cọc − Tiền phòng chưa tính − Điện nước cuối − Công nợ hóa đơn − Khấu trừ hư hỏng</strong></p>
+  {% if kt.hoa_don_no %}<p class="nho">Hóa đơn còn nợ: {% for h in kt.hoa_don_no %}{{ h.ma_hoa_don }} ({{ h.con_no|vnd }}){{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+  {% endif %}
+</div>
+</div>
+</form>
+<template id="mau-dong"><tr>
+  <td><input name="hang_muc" aria-label="Hạng mục" maxlength="120"></td>
+  <td><select name="tinh_trang" aria-label="Tình trạng">{% for k, v in TINH_TRANG_KT.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></td>
+  <td><input name="chi_phi" value="0" inputmode="numeric" class="so-tien" aria-label="Khấu trừ"></td>
+  <td><input name="ghi_chu_hm" aria-label="Ghi chú" maxlength="300"></td></tr></template>
+<script>
+function themDong() { const tb = document.getElementById('ds-hang-muc'); tb.appendChild(document.getElementById('mau-dong').content.cloneNode(true)); tb.lastElementChild.querySelector('input').focus(); }
+</script>
+{% endblock %}

@@ -10,6 +10,9 @@ TRANG_THAI = {
     "ChoXacNhan": "Chờ xác nhận", "HoanThanh": "Hoàn thành", "TuChoi": "Từ chối", "DaHuy": "Đã hủy",
 }
 KET_THUC = {"HoanThanh", "TuChoi", "DaHuy"}
+# Cột bảng Kanban: (tiêu đề, các trạng thái thuộc cột)
+COT_KANBAN = [("Mới", ("ChoTiepNhan",)), ("Đang xử lý", ("DaTiepNhan", "DangXuLy")),
+              ("Chờ khách xác nhận", ("ChoXacNhan",)), ("Đã đóng", ("HoanThanh", "TuChoi", "DaHuy"))]
 NGUON = {"Web": "Website", "DienThoai": "Điện thoại", "TrucTiep": "Trực tiếp", "TinNhan": "Tin nhắn"}
 UU_TIEN = {"Thuong": "Thường", "Gap": "Gấp"}
 BEN_CHIU = {"ChuNha": "Chủ nhà", "KhachThue": "Khách thuê"}
@@ -167,8 +170,14 @@ def chuyen_trang_thai(conn: sqlite3.Connection, tk, yc_id: int, trang_thai_moi: 
     if luat is None:
         raise LoiNghiepVu(f"Không thể chuyển từ {TRANG_THAI[cu]} sang {TRANG_THAI.get(trang_thai_moi, trang_thai_moi)}", "QT-SC-05")
     vai_tro, bat_buoc_noi_dung = luat
+    con_hd = con_hop_dong(conn, yc)
+    if (cu, trang_thai_moi) == ("ChoXacNhan", "HoanThanh") and tk["vai_tro"] == "QuanLy" and not con_hd:
+        vai_tro, bat_buoc_noi_dung = "QuanLy", True            # BUG-05: khách đã trả phòng → quản lý đóng thay, ghi lý do
     if tk["vai_tro"] != vai_tro:
         raise KhongCoQuyen("Vai trò không được thực hiện thao tác này")
+    if tk["vai_tro"] == "KhachThue" and not con_hd:            # BUG-05 / QT-SC-02
+        raise LoiNghiepVu("Hợp đồng của bạn tại căn này đã kết thúc – không cập nhật yêu cầu sửa chữa được nữa. "
+                          "Người quản lý sẽ đóng yêu cầu.", "QT-SC-02")
     noi_dung = (noi_dung or "").strip()
     if bat_buoc_noi_dung and not noi_dung:
         raise LoiNghiepVu("Phải nhập lý do hoặc nội dung phản hồi", "QT-SC-04")
@@ -201,6 +210,23 @@ def chuyen_trang_thai(conn: sqlite3.Connection, tk, yc_id: int, trang_thai_moi: 
         conn.execute("ROLLBACK")
         raise
     return lay_yeu_cau(conn, tk, yc_id)
+
+
+def con_hop_dong(conn, yc) -> bool:
+    """Khách gửi yêu cầu còn hợp đồng hiệu lực tại chính căn hộ của yêu cầu."""
+    return conn.execute("SELECT 1 FROM hop_dong WHERE khach_thue_id=? AND can_ho_id=? AND trang_thai='HieuLuc'",
+                        (yc["khach_thue_id"], yc["can_ho_id"])).fetchone() is not None
+
+
+def buoc_tiep(conn, tk, yc) -> list:
+    """Các trạng thái người dùng hiện tại được chuyển tới (giao diện chỉ hiện nút hợp lệ)."""
+    con_hd = con_hop_dong(conn, yc)
+    if tk["vai_tro"] == "KhachThue" and not con_hd:
+        return []
+    buoc = [moi for (cu, moi), (vt, _) in CHUYEN.items() if cu == yc["trang_thai"] and vt == tk["vai_tro"]]
+    if tk["vai_tro"] == "QuanLy" and yc["trang_thai"] == "ChoXacNhan" and not con_hd:
+        buoc.append("HoanThanh")
+    return buoc
 
 
 def lich_su_can_ho(conn: sqlite3.Connection, tk, can_ho_id: int) -> list:

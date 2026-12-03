@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_macro.html" import truong with context %}
+{% block title %}Tài khoản & phân quyền{% endblock %}
+{% block content %}
+<div class="tieu-de-trang"><div><h1>Tài khoản & phân quyền</h1>
+  <div class="phu-de">Phân quyền theo vai trò (RBAC). Quản trị: mọi tòa và màn hình quản trị · Quản lý tòa: toàn bộ nghiệp vụ trong tòa được cấp ·
+  Nhân viên: điện nước, hóa đơn, thanh toán, sửa chữa trong tòa được cấp · Khách thuê: dữ liệu của chính mình.</div></div>
+  <a class="nut phu" href="{{ url_for('quan_tri.nhat_ky_ds') }}">Nhật ký thao tác</a>
+</div>
+
+<section class="the">
+  <h2>Tài khoản nội bộ <span class="nhan tt">{{ d.noi_bo|length }}</span></h2>
+  <div class="cuon"><table class="the-bang">
+    <thead><tr><th>Tài khoản</th><th>Chức vụ</th><th>Phạm vi</th><th>Đăng nhập gần nhất</th><th>Trạng thái</th><th></th></tr></thead>
+    <tbody>{% for t in d.noi_bo %}
+      <tr><td data-nhan="Tài khoản"><strong>{{ t.ten_dang_nhap }}</strong><div class="nho">{{ t.ho_ten or '' }}{% if t.ma_nhan_vien %} · {{ t.ma_nhan_vien }}{% endif %}</div></td>
+        <td data-nhan="Chức vụ"><span class="nhan {{ 'tin' if t.chuc_vu == 'QuanTri' else ('tot' if t.chuc_vu == 'QuanLyToa' else 'cho') }}">{{ CHUC_VU.get(t.chuc_vu or 'QuanLyToa') }}</span></td>
+        <td data-nhan="Phạm vi">Tòa {{ (t.pham_vi or '').replace(',', ', ') }}</td>
+        <td data-nhan="Đăng nhập gần nhất">{{ t.lan_cuoi|ngay if t.lan_cuoi else '—' }}</td>
+        <td data-nhan="Trạng thái">{% if t.trang_thai %}<span class="nhan tot">Hoạt động</span>{% else %}<span class="nhan xau">Đã khóa</span>{% endif %}
+          {% if t.phai_doi_mat_khau %}<div class="nho">Chờ đổi mật khẩu</div>{% endif %}</td>
+        <td data-nhan="">{% if t.id != g.tk.id and t.chuc_vu != 'QuanTri' %}<div class="nhom-nut">
+          <form method="post" action="{{ url_for('quan_tri.khoa_mo', tk_id=t.id) }}" onsubmit="return confirm('{{ 'Khóa' if t.trang_thai else 'Mở khóa' }} tài khoản {{ t.ten_dang_nhap }}?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="{{ 'nguy-hiem' if t.trang_thai else 'phu' }} nho-gon">{{ 'Khóa' if t.trang_thai else 'Mở khóa' }}</button></form>
+          <form method="post" action="{{ url_for('quan_tri.dat_lai_mat_khau', tk_id=t.id) }}" onsubmit="return confirm('Đặt lại mật khẩu cho {{ t.ten_dang_nhap }}?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="phu nho-gon">Đặt lại mật khẩu</button></form>
+        </div>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="the">
+  <h2>Thêm tài khoản nhân viên</h2>
+  <p class="nho">Ba quản lý tòa QL01–QL03 cố định theo bộ dữ liệu. Nhân viên nhận mật khẩu tạm (hiển thị một lần) và phải đổi khi đăng nhập lần đầu.</p>
+  <form method="post" action="{{ url_for('quan_tri.tao_tai_khoan') }}" novalidate><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="hang">
+      {{ truong('ten_dang_nhap', 'Tên đăng nhập', loi, f.ten_dang_nhap, bat_buoc=true, goi_y='Ví dụ: nv02') }}
+      {{ truong('ho_ten', 'Họ và tên', loi, f.ho_ten, bat_buoc=true) }}
+      {{ truong('email', 'Email', loi, f.email, kieu='email') }}
+    </div>
+    <fieldset class="truong {{ 'co-loi' if loi.get('pham_vi') }}"><legend>Phạm vi tòa nhà <span class="bat-buoc">*</span></legend>
+      {% for t in d.toa %}<label class="chon-nho"><input type="checkbox" name="pham_vi" value="{{ t }}" {{ 'checked' if t in (f.pham_vi or []) }}> Tòa {{ t }}</label>{% endfor %}
+      {% if loi.get('pham_vi') %}<div class="loi-truong">{{ loi.pham_vi }}</div>{% endif %}
+    </fieldset>
+    <button class="chinh">Tạo tài khoản nhân viên</button>
+  </form>
+</section>
+
+<section class="the">
+  <h2>Tài khoản khách thuê <span class="nhan tt">{{ d.khach|length }}</span></h2>
+  <p class="nho">Cấp tự động khi quản lý xác nhận hợp đồng đã ký.</p>
+  <div class="cuon"><table class="the-bang">
+    <thead><tr><th>Tài khoản</th><th>Khách</th><th>Trạng thái thuê</th><th>Trạng thái</th><th></th></tr></thead>
+    <tbody>{% for t in d.khach %}
+      <tr><td data-nhan="Tài khoản"><strong>{{ t.ten_dang_nhap }}</strong></td><td data-nhan="Khách">{{ t.ma_khach }} · {{ t.ten_khach }}</td>
+        <td data-nhan="Trạng thái thuê">{{ {'DangThue': 'Đang thuê', 'DaThue': 'Đã thuê', 'ChuaThue': 'Chưa thuê'}.get(t.tt_khach, t.tt_khach) }}</td>
+        <td data-nhan="Trạng thái">{% if t.trang_thai %}<span class="nhan tot">Hoạt động</span>{% else %}<span class="nhan xau">Đã khóa</span>{% endif %}</td>
+        <td data-nhan=""><div class="nhom-nut">
+          <form method="post" action="{{ url_for('quan_tri.khoa_mo', tk_id=t.id) }}" onsubmit="return confirm('{{ 'Khóa' if t.trang_thai else 'Mở khóa' }} tài khoản {{ t.ten_dang_nhap }}?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="{{ 'nguy-hiem' if t.trang_thai else 'phu' }} nho-gon">{{ 'Khóa' if t.trang_thai else 'Mở khóa' }}</button></form>
+          <form method="post" action="{{ url_for('quan_tri.dat_lai_mat_khau', tk_id=t.id) }}" onsubmit="return confirm('Đặt lại mật khẩu cho {{ t.ten_dang_nhap }}?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="phu nho-gon">Đặt lại mật khẩu</button></form>
+        </div></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

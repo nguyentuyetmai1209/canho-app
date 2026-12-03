@@ -5,9 +5,20 @@
 {% set ql = g.tk.vai_tro == 'QuanLy' %}
 <div class="tieu-de-trang">
   <div><h1>{{ 'Hóa đơn & công nợ' if ql else 'Hóa đơn & thanh toán' }}</h1>
-    <div class="phu-de">{{ 'Hóa đơn trong phạm vi quản lý' if ql else 'Hóa đơn của bạn' }} · tổng còn phải trả {{ hoa_don|sum(attribute='cong_no')|vnd }}</div></div>
-  {% if ql %}<div class="nhom-nut" style="margin:0"><a class="nut" href="{{ url_for('quan_ly.hoa_don_thang_form') }}">+ Lập hóa đơn tháng</a>
-    <a class="nut phu" href="{{ url_for('finance.bao_cao') }}">Báo cáo theo kỳ</a></div>{% endif %}
+    <div class="phu-de">{{ 'Hóa đơn trong phạm vi quản lý' if ql else 'Lịch sử hóa đơn và thanh toán của bạn' }}</div></div>
+  <div class="nhom-nut" style="margin:0">
+    {% if ql %}<a class="nut" href="{{ url_for('quan_ly.hoa_don_thang_form') }}">+ Lập hóa đơn tháng</a>
+    <a class="nut phu" href="{{ url_for('finance.bao_cao') }}">Báo cáo theo kỳ</a>{% endif %}
+    <a class="nut phu" href="{{ url_for('finance.danh_sach', xuat='csv', **request.args.to_dict()) }}">⤓ Xuất CSV</a>
+    <button type="button" class="phu" onclick="window.print()">⎙ In / PDF</button>
+  </div>
+</div>
+<div class="tc-the">
+  <div class="tc-o"><span class="nho">Tổng đã phát hành</span><strong>{{ tong.phat_hanh|vnd }}</strong><span class="tc-icon" aria-hidden="true">▤</span></div>
+  <div class="tc-o"><span class="nho">Đã thu (đã xác nhận)</span><strong class="mau-ok">{{ tong.da_thu|vnd }}</strong><span class="tc-icon ok" aria-hidden="true">✓</span></div>
+  <div class="tc-o"><span class="nho">Còn phải thu</span><strong class="{{ 'mau-no' if tong.con_no }}">{{ tong.con_no|vnd }}</strong><span class="tc-icon no" aria-hidden="true">₫</span>
+    {% if tong.qua_han %}<span class="nho mau-no">{{ tong.qua_han }} hóa đơn quá hạn</span>{% endif %}</div>
+  <div class="tc-o"><span class="nho">Số hóa đơn</span><strong>{{ tong.so_hd }}</strong><span class="tc-icon tin" aria-hidden="true">#</span></div>
 </div>
 {% if ql and cho_ck %}
 <div class="the nhan-manh">
@@ -23,31 +34,31 @@
   </table></div>
 </div>
 {% endif %}
-<form class="loc" method="get">
-  <div><label for="ky">Kỳ</label><select id="ky" name="ky" onchange="this.form.submit()"><option value="">Tất cả kỳ</option>
-    {% for k in ky_co %}<option value="{{ k }}" {{ 'selected' if ky == k }}>{{ k }}</option>{% endfor %}</select></div>
-  <div><label for="loc">Trạng thái</label><select id="loc" name="loc" onchange="this.form.submit()">
+<form class="loc the tc-loc khong-in" method="get">
+  <div><label for="tu">Từ kỳ</label><input id="tu" name="tu" type="month" value="{{ tu }}"></div>
+  <div><label for="den">Đến kỳ</label><input id="den" name="den" type="month" value="{{ den }}"></div>
+  <div><label for="loc">Trạng thái</label><select id="loc" name="loc">
     <option value="">Tất cả</option><option value="con_no" {{ 'selected' if loc == 'con_no' }}>Còn phải trả</option>
     {% for k, v in TRANG_THAI_HIEN_THI.items() if ql or k != 'Nhap' %}<option value="{{ k }}" {{ 'selected' if loc == k }}>{{ v }}</option>{% endfor %}</select></div>
-  <noscript><button class="chinh">Lọc</button></noscript>
+  {% if ky %}<input type="hidden" name="ky" value="{{ ky }}">{% endif %}
+  <button class="chinh">Áp dụng</button>
+  {% if tu or den or loc or ky %}<a class="nut phu" href="{{ url_for('finance.danh_sach') }}">Bỏ lọc</a>{% endif %}
 </form>
 {% if hoa_don %}
-<div class="cuon"><table class="the-bang">
-  <thead><tr><th>Mã hóa đơn</th><th>Kỳ</th>{% if ql %}<th>Căn / khách</th>{% endif %}<th>Hạn</th><th class="so-tien">Tổng</th><th class="so-tien">Đã trả</th><th class="so-tien">Còn phải trả</th><th>Trạng thái</th></tr></thead>
-  <tbody>
-  {% for h in hoa_don %}
-    <tr>
-      <td data-nhan="Mã"><a href="{{ url_for('finance.chi_tiet', hd_id=h.id) }}">{{ h.ma_hoa_don }}</a></td>
-      <td data-nhan="Kỳ">{{ h.ky }}</td>
-      {% if ql %}<td data-nhan="Căn / khách">{{ h.ma_can_ho }} · {{ h.ho_ten }}</td>{% endif %}
-      <td data-nhan="Hạn">{{ h.han_thanh_toan|ngay }}</td>
-      <td data-nhan="Tổng" class="so-tien">{{ h.tong_tien|vnd }}</td>
-      <td data-nhan="Đã trả" class="so-tien">{{ h.thuc_thu|vnd }}</td>
-      <td data-nhan="Còn phải trả" class="so-tien"><strong>{{ h.cong_no|vnd }}</strong></td>
-      <td data-nhan="Trạng thái">{{ nhan(h.hien_thi, TRANG_THAI_HIEN_THI[h.hien_thi]) }}{% if not ql and h.cong_no > 0 %} <a class="nut nho-gon" href="{{ url_for('finance.chi_tiet', hd_id=h.id) }}#thanh-toan">Thanh toán</a>{% endif %}</td>
-    </tr>
+{% for nam, ds_nam in nhom %}
+<h2 class="tc-nam">▦ {{ nam }}</h2>
+<div class="tc-ds">
+  {% for h in ds_nam %}
+  <a class="tc-dong" href="{{ url_for('finance.chi_tiet', hd_id=h.id) }}{{ '#thanh-toan' if not ql and h.cong_no > 0 }}">
+    <span class="tc-icon" aria-hidden="true">₫</span>
+    <span class="tc-chinh"><strong>Kỳ {{ h.ky }}</strong> {{ nhan(h.hien_thi, TRANG_THAI_HIEN_THI[h.hien_thi]) }}
+      <span class="nho">{{ h.ma_hoa_don }}{% if ql %} · {{ h.ma_can_ho }} · {{ h.ho_ten }}{% endif %} · hạn {{ h.han_thanh_toan|ngay(false) }}</span></span>
+    <span class="tc-tien"><span class="nho">Tổng</span><strong>{{ h.tong_tien|vnd }}</strong>
+      {% if h.cong_no > 0 %}<span class="nho mau-no">Còn {{ h.cong_no|vnd }}</span>{% else %}<span class="nho mau-ok">Đã trả {{ h.thuc_thu|vnd }}</span>{% endif %}</span>
+    <span class="tc-mui" aria-hidden="true">›</span>
+  </a>
   {% endfor %}
-  </tbody>
-</table></div>
+</div>
+{% endfor %}
 {% else %}<div class="the">{{ trong_rong('₫', 'Không có hóa đơn.') }}</div>{% endif %}
 {% endblock %}

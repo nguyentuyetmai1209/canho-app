@@ -1,0 +1,16 @@
+.git
+.github
+.venv
+.venv-win
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.coverage
+htmlcov
+instance
+tests
+reports
+docs
+BTL_CNPM
+.DS_Store
+*.md

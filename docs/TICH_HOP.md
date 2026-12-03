@@ -35,7 +35,7 @@ Lịch sử commit của từng thành viên được giữ nguyên (merge commi
 | Thanh – kiểm tra quyền cho routes mới | Mọi route mới dùng `chi_quan_ly` + kiểm tra phạm vi ở service; kiểm thử TC-TH-12..14 |
 | Mai – sửa chữa: ảnh an toàn, khách hết hợp đồng, phạm vi | Kiểm tra chữ ký tệp JPG/PNG, xóa tệp khi yêu cầu không tạo được, xem ảnh qua route có phân quyền; xem `docs/SUA_CHUA_checklist_demo.md` |
 | Hoàng Long / Trung – kiểm thử tài chính, auth | TC-TH-06..11, TC-MG-04 |
-| Ước – Test Plan, RTM, báo cáo kiểm thử | `docs/KE_HOACH_KIEM_THU_RTM.md`, `reports/ket-qua-kiem-thu-v4.txt` |
+| Ước – Test Plan, RTM, báo cáo kiểm thử | `docs/KE_HOACH_KIEM_THU_RTM.md`, `reports/ket-qua-kiem-thu-v5.txt` |
 
 ## Bổ sung CNPM-PSE.G202 (bộ dữ liệu `Bo_du_lieu_quan_ly_can_ho.xlsx`)
 
@@ -43,12 +43,13 @@ Lịch sử commit của từng thành viên được giữ nguyên (merge commi
 |---|---|
 | Dữ liệu | Migration 3: loại phòng, số tầng/phòng mỗi tầng, quản lý tòa; seed 592 phòng, giữ mã KH/LX/HS/HD/QL; chạy lại không trùng (`app/seed_pse.py`) |
 | Khách chưa thuê | Lọc phòng theo tòa/loại/giá, hiện cọc; đặt lịch có email; thông báo lịch xem có link Google Maps lưu trong ứng dụng |
-| Hồ sơ – hợp đồng | Kết quả xem (đồng ý/không thuê/hủy); hồ sơ qua mã truy cập; điều khoản v1.0; PDF tiếng Việt lưu `instance/hop_dong_pdf/` kèm SHA-256; quản lý xác nhận đã ký; cọc theo dõi riêng |
+| Hồ sơ – hợp đồng | Kết quả xem (đã xem → khách tự trả lời đồng ý/không thuê; quản lý ghi thay; hủy); hồ sơ qua mã truy cập; điều khoản v1.0; PDF tiếng Việt lưu `instance/hop_dong_pdf/` kèm SHA-256; quản lý xác nhận đã ký; cọc theo dõi riêng |
 | Hóa đơn – thanh toán | Hóa đơn tháng tiền phòng + điện (nháp → phát hành); QR demo hoặc VietQR từ cấu hình; đối soát theo mã giao dịch, không ghi trùng |
-| Kiểm thử | `tests/test_pse.py` TC-PSE-01..16; tổng 173/173 đạt |
+| Email | Gửi thông báo qua SMTP (cấu hình `MAIL_*` trong `instance/config.py`), ghi kết quả thật, gửi lại ở “Thông báo đã tạo” (migration 4) |
+| Kiểm thử | `tests/test_pse.py` TC-PSE-01..20; tổng 187/187 đạt (gồm `tests/test_quan_tri.py` TC_QT_01..10) |
 
 ## Việc chưa làm
 
 - Chưa đẩy lên GitHub và chưa tạo Pull Request.
 - Chưa kiểm thử thủ công trên Windows, Safari iOS và Chrome Android. Phần responsive mới kiểm tra trên trình duyệt máy Mac.
-- Chưa có: gửi SMS/email thật (thông báo chỉ lưu trong ứng dụng), webhook ngân hàng/cổng thanh toán (đối soát làm thủ công), giới hạn số lần tra cứu mã, kiểm thử tải đồng thời thật.
+- Chưa có: gửi SMS (email gửi được khi cấu hình SMTP), đối soát tự động cho hóa đơn tháng (tiền cọc đã tự ghi nhận qua webhook SePay; hóa đơn vẫn đối soát tay), giới hạn số lần tra cứu mã, kiểm thử tải đồng thời thật.

@@ -1,17 +1,20 @@
-"""Hóa đơn hằng tháng gồm tiền phòng + tiền điện: xem trước → lưu nháp → phát hành (gửi thông báo cho khách).
+"""Hóa đơn hằng tháng: xem trước → lưu nháp → phát hành (gửi thông báo cho khách).
 
-- Điện tiêu thụ = chỉ số cuối kỳ − chỉ số đầu kỳ; tiền điện = kWh × đơn giá; tổng = tiền phòng + tiền điện.
-- Tiền phòng lấy theo giá thuê của hợp đồng đang hiệu lực; giá thuê, chỉ số, đơn giá đã dùng lưu ngay trên hóa đơn.
-- Từ chối: chỉ số cuối < đầu, số âm, hợp đồng không hiệu lực/ngoài phạm vi, hóa đơn trùng hợp đồng trong cùng kỳ.
+Dùng CHUNG lõi tính phí `tinh_phi.tinh_phi_ky` với luồng điện nước (QD-01..07) – một công thức duy nhất (BUG-01):
+- Tiền phòng và phí dịch vụ cố định tính theo số ngày thuê thực tế trong kỳ = giao của [đầu kỳ, cuối kỳ] với
+  [ngày bắt đầu, ngày kết thúc (hoặc ngày trả phòng thực tế)] của hợp đồng (BUG-02). Kỳ không giao → từ chối.
+- Điện = (cuối − đầu) × đơn giá; nước = (cuối − đầu) × đơn giá nước của hợp đồng (bắt buộc nhập khi hợp đồng có phí nước).
+- Chỉ số chỉ nhận số thập phân hữu hạn không âm (từ chối NaN, Infinity, 1e5, số âm – BUG-07); làm tròn đến đồng.
+- Từ chối: chỉ số cuối < đầu, hợp đồng không hiệu lực/ngoài phạm vi, hóa đơn trùng hợp đồng trong cùng kỳ.
 - Hóa đơn nháp chỉ người quản lý thấy, sửa/xóa được; đã phát hành thì khóa (trigger m003) và khách mới thấy.
 """
 import sqlite3
 from datetime import date, timedelta
-from decimal import ROUND_HALF_UP, Decimal
 
 from . import LoiNghiepVu, LoiNhapLieu, thong_bao
 from .cho_thue import _ngay, _so, xem_hop_dong
 from .phan_quyen import sql_toa, yeu_cau_quan_ly
+from .tinh_phi import LoiTinhPhi, _chi_so, tinh_phi_ky
 from ..db import now
 
 TRANG_THAI_PHAT_HANH = {"Nhap": "Nháp", "DaPhatHanh": "Đã phát hành"}
@@ -22,7 +25,7 @@ def chuan_ky(ky: str) -> str | None:
     ky = (ky or "").strip()
     try:
         if len(ky) == 7 and ky[4] == "-":
-            return f"{int(ky[5:]):02d}/{int(ky[:4])}" if 1 <= int(ky[5:]) <= 12 else None
+            return f"{int(ky[5:]):02d}/{int(ky[:4])}" if 1 <= int(ky[5:]) <= 12 and int(ky[:4]) > 2000 else None
         if len(ky) == 7 and ky[2] == "/":
             return ky if 1 <= int(ky[:2]) <= 12 and int(ky[3:]) > 2000 else None
     except ValueError:
@@ -30,11 +33,36 @@ def chuan_ky(ky: str) -> str | None:
     return None
 
 
-def _so_thuc(gia_tri):
+def chuan_chi_so(gia_tri) -> str | None:
+    """Chuỗi chỉ số hợp lệ ('1250', '1250.5', '1250,5') hoặc None. Không nhận NaN/Infinity/số mũ/số âm."""
+    s = str(gia_tri if gia_tri is not None else "").strip().replace(",", ".")
     try:
-        return float(str(gia_tri).replace(",", ".").strip())
-    except (TypeError, ValueError):
+        return str(_chi_so(s, "Chỉ số"))
+    except LoiTinhPhi:
         return None
+
+
+def khoang_thue(conn, hd: dict, ky: str) -> tuple[date, date, date, date]:
+    """(đầu kỳ, cuối kỳ, từ ngày, đến ngày) – khoảng thuê thực tế của hợp đồng trong kỳ. Không giao → LoiNhapLieu."""
+    from .dien_nuoc_hoa_don import ky_bien
+    dau, cuoi = ky_bien(ky)
+    kt = date.fromisoformat(hd["ngay_ket_thuc"])
+    tt = conn.execute("SELECT ngay_thuc_te FROM ket_thuc_hop_dong WHERE hop_dong_id=?", (hd["id"],)).fetchone()
+    if tt:
+        kt = min(kt, date.fromisoformat(tt[0]))
+    tu, den = max(dau, date.fromisoformat(hd["ngay_bat_dau"])), min(cuoi, kt)
+    if tu > den:
+        raise LoiNhapLieu({"ky": f"Kỳ {ky} nằm ngoài thời hạn hợp đồng {hd['ma_hop_dong']} "
+                                 f"({date.fromisoformat(hd['ngay_bat_dau']):%d/%m/%Y} – {kt:%d/%m/%Y})"})
+    return dau, cuoi, tu, den
+
+
+def phi_hop_dong(hd: dict) -> dict:
+    phi = hd.get("phi") or []
+    co_dinh = [p for p in phi if p["loai"] == "CoDinh"]
+    return {"dien": next((p["don_gia"] for p in phi if p["loai"] == "Dien"), 3_800),
+            "nuoc": next((p["don_gia"] for p in phi if p["loai"] == "Nuoc"), 0),
+            "dich_vu": sum(p["don_gia"] for p in co_dinh), "ten_dich_vu": ", ".join(p["ten"] for p in co_dinh) or "Phí dịch vụ"}
 
 
 def hop_dong_lap_duoc(conn, tk) -> list:
@@ -56,32 +84,63 @@ def goi_y(conn, tk, hop_dong_id: int) -> dict:
         cs = conn.execute("SELECT dien_moi AS chi_so_dien_cuoi, ky FROM chi_so_dien_nuoc WHERE can_ho_id=? ORDER BY ky_so DESC LIMIT 1",
                           (hd["can_ho_id"],)).fetchone()
         truoc = cs
-    dien = next((p["don_gia"] for p in hd["phi"] if p["loai"] == "Dien"), 3_800)
+    nuoc = conn.execute("""SELECT hd.chi_so_nuoc_cuoi FROM hoa_don hd JOIN hop_dong h ON h.id=hd.hop_dong_id
+                           WHERE h.can_ho_id=? AND hd.chi_so_nuoc_cuoi IS NOT NULL
+                           ORDER BY substr(hd.ky,4)||substr(hd.ky,1,2) DESC LIMIT 1""", (hd["can_ho_id"],)).fetchone()
+    phi = phi_hop_dong(hd)
     return {"hop_dong": hd, "chi_so_dau": truoc["chi_so_dien_cuoi"] if truoc else None, "ky_truoc": truoc["ky"] if truoc else None,
-            "don_gia_dien": dien}
+            "don_gia_dien": phi["dien"], "don_gia_nuoc": phi["nuoc"], "chi_so_nuoc_dau": nuoc[0] if nuoc else None}
 
 
-def tinh(gia_thue: int, chi_so_dau, chi_so_cuoi, don_gia_dien) -> dict:
-    dau, cuoi, dg = _so_thuc(chi_so_dau), _so_thuc(chi_so_cuoi), _so(don_gia_dien)
+def tinh(conn, hd: dict, ky: str, f: dict) -> dict:
+    """Bảng tính một hóa đơn – gọi lõi tinh_phi_ky (cùng công thức với luồng điện nước)."""
     loi = {}
-    if dau is None or dau < 0:
-        loi["chi_so_dau"] = "Chỉ số đầu kỳ phải là số không âm"
-    if cuoi is None or cuoi < 0:
-        loi["chi_so_cuoi"] = "Chỉ số cuối kỳ phải là số không âm"
-    elif dau is not None and cuoi < dau:
+    dau = chuan_chi_so(f.get("chi_so_dau"))
+    cuoi = chuan_chi_so(f.get("chi_so_cuoi"))
+    if dau is None:
+        loi["chi_so_dau"] = "Chỉ số điện đầu kỳ phải là số không âm (ví dụ 1250 hoặc 1250.5)"
+    if cuoi is None:
+        loi["chi_so_cuoi"] = "Chỉ số điện cuối kỳ phải là số không âm (ví dụ 1310 hoặc 1310.5)"
+    elif dau is not None and float(cuoi) < float(dau):
         loi["chi_so_cuoi"] = "Chỉ số cuối kỳ không được nhỏ hơn chỉ số đầu kỳ"
+    dg = _so(f.get("don_gia_dien"))
     if dg is None or dg < 0:
         loi["don_gia_dien"] = "Đơn giá điện phải là số nguyên không âm"
+    phi = phi_hop_dong(hd)
+    co_nuoc = phi["nuoc"] > 0
+    nuoc_dau, nuoc_cuoi = "0", "0"
+    if co_nuoc:
+        nuoc_dau, nuoc_cuoi = chuan_chi_so(f.get("chi_so_nuoc_dau")), chuan_chi_so(f.get("chi_so_nuoc_cuoi"))
+        if nuoc_dau is None:
+            loi["chi_so_nuoc_dau"] = "Hợp đồng có phí nước – nhập chỉ số nước đầu kỳ (số không âm)"
+        if nuoc_cuoi is None:
+            loi["chi_so_nuoc_cuoi"] = "Nhập chỉ số nước cuối kỳ (số không âm)"
+        elif nuoc_dau is not None and float(nuoc_cuoi) < float(nuoc_dau):
+            loi["chi_so_nuoc_cuoi"] = "Chỉ số nước cuối kỳ không được nhỏ hơn đầu kỳ"
+    try:
+        _, _, tu, den = khoang_thue(conn, hd, ky)
+    except LoiNhapLieu as e:
+        loi.update(e.loi)
     if loi:
         raise LoiNhapLieu(loi)
-    kwh = Decimal(str(cuoi)) - Decimal(str(dau))
-    tien_dien = int((kwh * dg).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-    return {"chi_so_dau": dau, "chi_so_cuoi": cuoi, "kwh": float(kwh), "don_gia_dien": dg, "tien_phong": gia_thue,
-            "tien_dien": tien_dien, "tong": gia_thue + tien_dien}
+    try:
+        so = tinh_phi_ky(ky=ky, dien_cu=dau, dien_moi=cuoi, nuoc_cu=nuoc_dau, nuoc_moi=nuoc_cuoi, don_gia_dien=dg,
+                         don_gia_nuoc=phi["nuoc"], gia_thue=hd["gia_thue"], phi_dich_vu=phi["dich_vu"],
+                         tu_ngay=tu.isoformat(), den_ngay=den.isoformat())
+    except LoiTinhPhi as e:
+        raise LoiNhapLieu({"chi_so_cuoi": str(e)}) from e
+    k = so["khoan"]
+    return {"chi_so_dau": float(dau), "chi_so_cuoi": float(cuoi), "kwh": float(so["dien_tieu_thu"]), "don_gia_dien": dg,
+            "co_nuoc": co_nuoc, "chi_so_nuoc_dau": float(nuoc_dau) if co_nuoc else None,
+            "chi_so_nuoc_cuoi": float(nuoc_cuoi) if co_nuoc else None, "m3": float(so["nuoc_tieu_thu"]), "don_gia_nuoc": phi["nuoc"],
+            "gia_thue": hd["gia_thue"], "tien_phong": k["TienThue"], "tien_dien": k["Dien"], "tien_nuoc": k["Nuoc"],
+            "phi_dich_vu_thang": phi["dich_vu"], "ten_dich_vu": phi["ten_dich_vu"], "tien_dich_vu": k["DichVuKhac"],
+            "tu_ngay": so["tu_ngay"], "den_ngay": so["den_ngay"], "so_ngay_thue": so["so_ngay_thue"],
+            "so_ngay_thang": so["so_ngay_thang"], "du_thang": so["so_ngay_thue"] == so["so_ngay_thang"], "tong": so["tong_tien"]}
 
 
 def xem_truoc(conn, tk, f: dict) -> dict:
-    """Bảng tính trước khi lưu. f: hop_dong_id, ky, chi_so_dau, chi_so_cuoi, don_gia_dien, han_thanh_toan."""
+    """Bảng tính trước khi lưu. f: hop_dong_id, ky, chi_so_dau, chi_so_cuoi, don_gia_dien, [chi_so_nuoc_*], han_thanh_toan."""
     hd_id = _so(f.get("hop_dong_id"))
     if not hd_id:
         raise LoiNhapLieu({"hop_dong_id": "Chọn khách đang thuê"})
@@ -95,24 +154,33 @@ def xem_truoc(conn, tk, f: dict) -> dict:
     han = _ngay(f.get("han_thanh_toan"))
     if not han:
         loi["han_thanh_toan"] = "Chọn hạn thanh toán"
-    try:
-        bt = tinh(hd["gia_thue"], f.get("chi_so_dau"), f.get("chi_so_cuoi"), f.get("don_gia_dien"))
-    except LoiNhapLieu as e:
-        loi.update(e.loi)
-        bt = None
+    bt = None
+    if ky:
+        try:
+            bt = tinh(conn, hd, ky, f)
+        except LoiNhapLieu as e:
+            loi.update(e.loi)
     if loi:
         raise LoiNhapLieu(loi)
+    if bt["tong"] <= 0:
+        raise LoiNghiepVu("Hóa đơn phải có số tiền dương", "HDA-01")
     return {**bt, "hop_dong": hd, "ky": ky, "han_thanh_toan": han.isoformat(),
             "ma_hoa_don": f"HDN-{ky[3:]}{ky[:2]}-{hd['ma_can_ho']}", "noi_dung_ck": f"PSE {ky[3:]}{ky[:2]} {hd['ma_can_ho'].replace('-', '')}"}
 
 
 def _ghi_dong(conn, hoa_don_id: int, bt: dict) -> None:
-    conn.execute("""INSERT INTO chi_tiet_hoa_don(hoa_don_id, khoan_muc, so_luong, don_gia, thanh_tien, mo_ta)
-                    VALUES (?, 'TienThue', 1, ?, ?, 'Tiền phòng')""", (hoa_don_id, bt["tien_phong"], bt["tien_phong"]))
-    conn.execute("""INSERT INTO chi_tiet_hoa_don(hoa_don_id, khoan_muc, so_luong, don_gia, thanh_tien, mo_ta)
-                    VALUES (?, 'Dien', ?, ?, ?, ?)""",
-                 (hoa_don_id, bt["kwh"], bt["don_gia_dien"], bt["tien_dien"],
-                  f"Tiền điện ({bt['chi_so_cuoi']:g} − {bt['chi_so_dau']:g} kWh)"))
+    ngay = "" if bt["du_thang"] else f" ({bt['so_ngay_thue']}/{bt['so_ngay_thang']} ngày)"
+    ti_le = bt["so_ngay_thue"] / bt["so_ngay_thang"]
+    dong = [("TienThue", ti_le, bt["gia_thue"], bt["tien_phong"], "Tiền phòng" + ngay),
+            ("Dien", bt["kwh"], bt["don_gia_dien"], bt["tien_dien"], f"Tiền điện ({bt['chi_so_cuoi']:g} − {bt['chi_so_dau']:g} kWh)")]
+    if bt["co_nuoc"]:
+        dong.append(("Nuoc", bt["m3"], bt["don_gia_nuoc"], bt["tien_nuoc"],
+                     f"Tiền nước ({bt['chi_so_nuoc_cuoi']:g} − {bt['chi_so_nuoc_dau']:g} m³)"))
+    if bt["phi_dich_vu_thang"]:
+        dong.append(("DichVuKhac", ti_le, bt["phi_dich_vu_thang"], bt["tien_dich_vu"], bt["ten_dich_vu"] + ngay))
+    for km, sl, dg, tt, mt in dong:
+        conn.execute("""INSERT INTO chi_tiet_hoa_don(hoa_don_id, khoan_muc, so_luong, don_gia, thanh_tien, mo_ta)
+                        VALUES (?,?,?,?,?,?)""", (hoa_don_id, km, sl, dg, tt, mt))
 
 
 def luu_nhap(conn: sqlite3.Connection, tk, f: dict, hoa_don_id: int | None = None) -> int:
@@ -131,16 +199,18 @@ def luu_nhap(conn: sqlite3.Connection, tk, f: dict, hoa_don_id: int | None = Non
                 raise LoiNghiepVu("Chỉ sửa được hóa đơn nháp của chính hợp đồng này", "HDA-02")
             conn.execute("DELETE FROM chi_tiet_hoa_don WHERE hoa_don_id=?", (hoa_don_id,))
             conn.execute("""UPDATE hoa_don SET ky=?, ma_hoa_don=?, ngay_lap=?, han_thanh_toan=?, tong_tien=?, chi_so_dien_dau=?,
-                            chi_so_dien_cuoi=?, don_gia_dien=?, gia_thue_ap_dung=?, noi_dung_ck=? WHERE id=?""",
+                            chi_so_dien_cuoi=?, don_gia_dien=?, gia_thue_ap_dung=?, noi_dung_ck=?, chi_so_nuoc_dau=?, chi_so_nuoc_cuoi=?
+                            WHERE id=?""",
                          (bt["ky"], bt["ma_hoa_don"], date.today().isoformat(), bt["han_thanh_toan"], bt["tong"], bt["chi_so_dau"],
-                          bt["chi_so_cuoi"], bt["don_gia_dien"], bt["tien_phong"], bt["noi_dung_ck"], hoa_don_id))
+                          bt["chi_so_cuoi"], bt["don_gia_dien"], bt["gia_thue"], bt["noi_dung_ck"], bt["chi_so_nuoc_dau"],
+                          bt["chi_so_nuoc_cuoi"], hoa_don_id))
         else:
             hoa_don_id = conn.execute("""INSERT INTO hoa_don(ma_hoa_don, hop_dong_id, ky, ngay_lap, han_thanh_toan, tong_tien,
                                          trang_thai_phat_hanh, chi_so_dien_dau, chi_so_dien_cuoi, don_gia_dien, gia_thue_ap_dung,
-                                         noi_dung_ck) VALUES (?,?,?,?,?,?, 'Nhap', ?,?,?,?,?)""",
+                                         noi_dung_ck, chi_so_nuoc_dau, chi_so_nuoc_cuoi) VALUES (?,?,?,?,?,?, 'Nhap', ?,?,?,?,?,?,?)""",
                                       (bt["ma_hoa_don"], hd["id"], bt["ky"], date.today().isoformat(), bt["han_thanh_toan"], bt["tong"],
-                                       bt["chi_so_dau"], bt["chi_so_cuoi"], bt["don_gia_dien"], bt["tien_phong"],
-                                       bt["noi_dung_ck"])).lastrowid
+                                       bt["chi_so_dau"], bt["chi_so_cuoi"], bt["don_gia_dien"], bt["gia_thue"],
+                                       bt["noi_dung_ck"], bt["chi_so_nuoc_dau"], bt["chi_so_nuoc_cuoi"])).lastrowid
         _ghi_dong(conn, hoa_don_id, bt)
         conn.execute("COMMIT")
     except sqlite3.IntegrityError as e:

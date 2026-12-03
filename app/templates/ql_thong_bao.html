@@ -3,7 +3,11 @@
 {% block title %}Thông báo đã tạo{% endblock %}
 {% block content %}
 <div class="tieu-de-trang"><div><h1>Thông báo đã tạo</h1>
-  <div class="phu-de">Chưa cấu hình máy chủ email nên thông báo được lưu trong ứng dụng: khách chưa thuê xem ở trang tra cứu, khách đang thuê xem ở cổng khách. Hệ thống chỉ ghi “Đã gửi email” khi có kết quả gửi thật.</div></div></div>
+  <div class="phu-de">Mọi thông báo đều lưu trong ứng dụng: khách chưa thuê xem ở trang tra cứu, khách đang thuê xem ở cổng khách.
+    {% if CO_EMAIL %}Máy chủ email đã cấu hình: thông báo có địa chỉ email được gửi ngay sau thao tác; gửi lỗi thì bấm “Gửi lại”.
+    Địa chỉ demo thuộc tên miền example.com không được gửi thật.
+    {% else %}Chưa cấu hình máy chủ email (MAIL_SERVER trong instance/config.py) nên chưa gửi email.{% endif %}
+    Hệ thống chỉ ghi “Đã gửi email” khi máy chủ thư đã nhận thư.</div></div></div>
 <form class="loc" method="get">
   <div><label for="loai">Loại</label><select id="loai" name="loai" onchange="this.form.submit()"><option value="">Tất cả</option>
     {% for k, v in LOAI_TB.items() %}<option value="{{ k }}" {{ 'selected' if loai == k }}>{{ v }}</option>{% endfor %}</select></div>
@@ -16,7 +20,12 @@
     <tr><td data-nhan="Thời điểm">{{ t.thoi_diem|ngay }}</td><td data-nhan="Loại">{{ LOAI_TB[t.loai] }}</td>
       <td data-nhan="Người nhận">{{ t.nguoi_nhan }}<div class="nho">{{ t.dia_chi_nhan or '' }}</div></td><td data-nhan="Phòng">{{ t.ma_can_ho }}</td>
       <td data-nhan="Nội dung"><strong>{{ t.tieu_de }}</strong><div>{{ t.noi_dung|lien_ket }}</div></td>
-      <td data-nhan="Trạng thái gửi"><span class="nhan tt">{{ TRANG_THAI_GUI[t.trang_thai_gui] }}</span></td></tr>
+      <td data-nhan="Trạng thái gửi"><span class="nhan {{ 'tot' if t.trang_thai_gui == 'DaGuiEmail' else ('xau' if t.trang_thai_gui == 'GuiEmailLoi' else 'tt') }}">{{ TRANG_THAI_GUI[t.trang_thai_gui] }}</span>
+        {% if t.thoi_diem_gui %}<div class="nho">gửi lúc {{ t.thoi_diem_gui|ngay }}</div>{% endif %}
+        {% if t.loi_gui %}<div class="nho loi-truong">{{ t.loi_gui }}</div>{% endif %}
+        {% if CO_EMAIL and t.trang_thai_gui != 'DaGuiEmail' and t.dia_chi_nhan and '@' in t.dia_chi_nhan %}
+        <form method="post" action="{{ url_for('quan_ly.gui_lai_thong_bao', tb_id=t.id) }}" style="margin-top:6px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="loai" value="{{ loai }}"><button class="phu nho-gon">{{ 'Gửi lại' if t.trang_thai_gui == 'GuiEmailLoi' else 'Gửi email' }}</button></form>
+        {% endif %}</td></tr>
   {% endfor %}</tbody>
 </table></div>
 {% else %}<div class="the">{{ trong_rong('✉', 'Chưa có thông báo nào.') }}</div>{% endif %}

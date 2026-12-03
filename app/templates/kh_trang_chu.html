@@ -2,29 +2,64 @@
 {% from "_macro.html" import nhan with context %}
 {% block title %}Trang chủ{% endblock %}
 {% block content %}
-<h1>Xin chào, {{ kh.ho_ten }}</h1>
-{% if hop_dong %}
-  {% for h in hop_dong %}<div class="nho" style="margin:-8px 0 12px">Căn <strong>{{ h.ma_can_ho }}</strong> · hợp đồng {{ h.ma_hop_dong }} đến {{ h.ngay_ket_thuc|ngay }}</div>{% endfor %}
-{% else %}
-  <div class="thong-bao tin">Bạn không còn hợp đồng hiệu lực. Vẫn xem được hóa đơn và hợp đồng cũ.</div>
-{% endif %}
-<div class="the nhan-manh">
-  <div class="nho">Còn phải trả</div>
-  <div class="so-lon">{{ cong_no|vnd }}</div>
-  {% if moi_nhat %}
-  <div class="nho" style="margin-top:6px">Hóa đơn mới nhất {{ moi_nhat.ma_hoa_don }} (kỳ {{ moi_nhat.ky }}) · {{ moi_nhat.tong_tien|vnd }} ·
-    hạn {{ moi_nhat.han_thanh_toan|ngay }} {{ nhan(moi_nhat.trang_thai, TRANG_THAI_HD[moi_nhat.trang_thai]) }}</div>
-  <div class="nhom-nut"><a class="nut" href="{{ url_for('finance.chi_tiet', hd_id=moi_nhat.id) }}{{ '#thanh-toan' if moi_nhat.cong_no > 0 }}">{{ 'Thanh toán' if moi_nhat.cong_no > 0 else 'Xem hóa đơn' }}</a>
-    <a class="nut phu" href="{{ url_for('finance.danh_sach') }}">Tất cả hóa đơn</a></div>
-  {% else %}<div class="nho">Chưa có hóa đơn.</div>{% endif %}
+{% set h0 = hop_dong[0] if hop_dong else None %}
+<div class="kh-chao">
+  <h1>Xin chào, {{ kh.ho_ten }}</h1>
+  {% if h0 %}<div class="nho">Căn <strong>{{ h0.ma_can_ho }}</strong> · hợp đồng {{ h0.ma_hop_dong }} · {{ h0.ngay_bat_dau|ngay(false) }} – {{ h0.ngay_ket_thuc|ngay(false) }}</div>
+  {% else %}<div class="thong-bao tin">Bạn không còn hợp đồng hiệu lực. Vẫn xem được hóa đơn và hợp đồng cũ.</div>{% endif %}
 </div>
+
+{# ---------- Ba thẻ nhanh ---------- #}
+<div class="kh-the">
+  <a class="kh-o" href="{{ url_for('khach.hop_dong') }}">
+    <span class="kh-icon mau-1" aria-hidden="true">▤</span>
+    <span><span class="nho">Hợp đồng còn</span><strong>{% if tq.con_ngay is not none %}{{ tq.con_ngay }} ngày{% else %}—{% endif %}</strong></span></a>
+  <a class="kh-o" href="{{ url_for('finance.danh_sach') }}">
+    <span class="kh-icon mau-2" aria-hidden="true">₫</span>
+    <span><span class="nho">Hạn thanh toán kế tiếp</span><strong>{{ tq.han_ke|ngay(false) if tq.han_ke else 'Không có' }}</strong></span></a>
+  <a class="kh-o" href="{{ url_for('repair.danh_sach') }}">
+    <span class="kh-icon mau-3" aria-hidden="true">⚒</span>
+    <span><span class="nho">Yêu cầu sửa chữa đang mở</span><strong>{{ sc_mo|length }}</strong></span></a>
+</div>
+
+<div class="kh-luoi">
+  {# ---------- Tiền thuê & công nợ ---------- #}
+  <section class="the">
+    <h2>Tiền thuê & công nợ</h2>
+    <div class="kh-o4">
+      <div><span class="nho">Số dư phải trả</span><strong class="{{ 'mau-no' if cong_no > 0 else 'mau-ok' }}">{{ cong_no|vnd }}</strong></div>
+      <div><span class="nho">Hạn kế tiếp</span><strong>{{ tq.han_ke|ngay(false) if tq.han_ke else '—' }}</strong></div>
+      <div><span class="nho">Số ngày quá hạn</span><strong class="{{ 'mau-no' if tq.qua_han_ngay }}">{{ tq.qua_han_ngay }}</strong></div>
+      <div><span class="nho">Lần thanh toán gần nhất</span><strong>{{ tq.tt_cuoi.ngay_thanh_toan|ngay(false) if tq.tt_cuoi else '—' }}</strong>
+        {% if tq.tt_cuoi %}<span class="nho">{{ tq.tt_cuoi.so_tien|vnd }} · {{ tq.tt_cuoi.ma_hoa_don }}</span>{% endif %}</div>
+    </div>
+    {% if moi_nhat %}
+    <div class="kh-hd-moi">
+      <div><div class="nho">Hóa đơn mới nhất · kỳ {{ moi_nhat.ky }}</div><strong>{{ moi_nhat.ma_hoa_don }}</strong> · {{ moi_nhat.tong_tien|vnd }}
+        {{ nhan(moi_nhat.trang_thai, TRANG_THAI_HD[moi_nhat.trang_thai]) }}</div>
+      <a class="nut" href="{{ url_for('finance.chi_tiet', hd_id=moi_nhat.id) }}{{ '#thanh-toan' if moi_nhat.cong_no > 0 }}">{{ 'Thanh toán' if moi_nhat.cong_no > 0 else 'Xem hóa đơn' }}</a>
+    </div>
+    {% else %}<p class="nho">Chưa có hóa đơn.</p>{% endif %}
+  </section>
+
+  {# ---------- Tiền cọc ---------- #}
+  <section class="the">
+    <h2>Tiền cọc</h2>
+    {% if h0 %}
+      <div class="kh-coc"><strong>{{ h0.tien_coc|vnd }}</strong>
+        {% if h0.trang_thai_coc %}{{ nhan(h0.trang_thai_coc, TRANG_THAI_COC[h0.trang_thai_coc]) }}{% endif %}</div>
+      <p class="nho">{% if h0.so_thang_coc %}{{ h0.so_thang_coc }} tháng × {{ h0.gia_thue|vnd }}. {% endif %}Tiền cọc không nằm trong hóa đơn tháng; được hoàn khi thanh lý hợp đồng theo biên bản.</p>
+    {% else %}<p class="nho">Không có hợp đồng hiệu lực.</p>{% endif %}
+  </section>
+</div>
+
 {% if ds_thong_bao %}
-<div class="the">
+<section class="the">
   <h2>Thông báo</h2>
   <ul class="thong-bao-ds">{% for t in ds_thong_bao %}
     <li><strong>{% if t.hoa_don_id %}<a href="{{ url_for('finance.chi_tiet', hd_id=t.hoa_don_id) }}">{{ t.tieu_de }}</a>{% else %}{{ t.tieu_de }}{% endif %}</strong>
       <span class="nho">· {{ t.thoi_diem|ngay }}</span><div class="nho">{{ t.noi_dung|lien_ket }}</div></li>{% endfor %}</ul>
-</div>
+</section>
 {% endif %}
 {% if hop_dong %}<a class="nut phu" style="width:100%;margin-bottom:16px" href="{{ url_for('repair.tao_moi') }}">⚒ Báo sửa chữa</a>{% endif %}
 <div class="menu-o">

@@ -28,8 +28,9 @@
     </dl>
   </div>
 </div>
-{% if yc.trang_thai in ('ChoXacNhan', 'DaHenLich') %}
+{% if yc.trang_thai in ('ChoXacNhan', 'DaHenLich', 'DaXem') %}
 <div class="luoi-2">
+  {% if yc.trang_thai != 'DaXem' %}
   <div class="the">
     <h2>{{ 'Xác nhận hoặc đổi lịch xem' if yc.trang_thai == 'ChoXacNhan' else 'Đổi lịch xem' }}</h2>
     <form method="post" action="{{ url_for('quan_ly.hen_lich', yc_id=yc.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -38,17 +39,34 @@
       <button class="chinh" style="margin-top:12px">{{ 'Xác nhận lịch' if yc.trang_thai == 'ChoXacNhan' else 'Lưu lịch mới' }}</button>
     </form>
   </div>
+  {% else %}
+  <div class="the">
+    <h2>Buổi xem đã diễn ra</h2>
+    <dl class="chi-doc"><dt>Lịch hẹn</dt><dd>{{ yc.lich_hen|ngay }}</dd><dt>Đánh dấu đã xem</dt><dd>{{ yc.thoi_diem_da_xem|ngay }}</dd></dl>
+    <p class="nho">Khách trả lời tại trang tra cứu (link trong thông báo/email). Thông báo đã gửi nằm ở cuối trang.</p>
+  </div>
+  {% endif %}
   <div class="the">
     <h2>Kết quả xem phòng</h2>
+    {% if yc.trang_thai in ('DaHenLich', 'DaXem') %}
     {% if yc.trang_thai == 'DaHenLich' %}
-    <p class="nho">Chỉ “Đã xem – đồng ý thuê” mới mở bước điền hồ sơ cho khách (link riêng, gửi trong thông báo).</p>
+    <p class="nho">Sau buổi xem, bấm <strong>Khách đã xem phòng</strong>: khách nhận thông báo (và email, kèm điều kiện thuê) hỏi có đồng ý
+      thuê không. Khách đồng ý → trang hiện mã QR đặt cọc {{ chinh_sach.SO_THANG_COC }} tháng; bạn xác nhận đã nhận cọc thì hệ thống gửi link hồ sơ.</p>
+    {% else %}
+    <div class="thong-bao tin">Đã xem lúc {{ yc.thoi_diem_da_xem|ngay }} – <strong>đang chờ khách trả lời</strong> có thuê hay không.
+      Nếu khách trả lời trực tiếp, bạn có thể ghi thay bên dưới.</div>
+    {% endif %}
     <form method="post" action="{{ url_for('quan_ly.ket_qua_xem', yc_id=yc.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if yc.trang_thai == 'DaHenLich' %}
+      <div class="nhom-nut"><button class="chinh" name="ket_qua" value="DaXem">Khách đã xem phòng – gửi câu hỏi thuê</button></div>
+      {% endif %}
+      <details style="margin-top:12px"{{ ' open' if yc.trang_thai == 'DaXem' }}><summary class="nho">Khách trả lời trực tiếp – ghi thay</summary>
       <div class="truong"><label for="ly_do_kq">Ghi chú / lý do (không bắt buộc)</label><input id="ly_do_kq" name="ly_do"></div>
       <div class="nhom-nut">
-        <button class="chinh" name="ket_qua" value="DongYThue" {{ 'disabled' if yc.can_ho.trang_thai != 'Trong' }}>Đã xem – đồng ý thuê</button>
-        <button class="phu" name="ket_qua" value="KhongThue">Đã xem – không thuê</button>
-        <button class="nguy-hiem" name="ket_qua" value="DaHuy">Đã hủy</button>
-      </div>
+        <button class="phu" name="ket_qua" value="DongYThue" {{ 'disabled' if yc.can_ho.trang_thai != 'Trong' }}>Khách đồng ý thuê – gửi hướng dẫn đặt cọc</button>
+        <button class="phu" name="ket_qua" value="KhongThue">Khách không thuê</button>
+        <button class="nguy-hiem" name="ket_qua" value="DaHuy">Hủy lịch</button>
+      </div></details>
     </form>
     {% if yc.can_ho.trang_thai != 'Trong' %}<div class="thong-bao canh-bao">Phòng hiện {{ TRANG_THAI_CAN[yc.can_ho.trang_thai]|lower }} – không mở hồ sơ được.</div>{% endif %}
     {% else %}
@@ -59,12 +77,47 @@
   </div>
 </div>
 {% endif %}
+{% if yc.trang_thai_coc %}
+<div class="the {{ 'nhan-manh' if yc.trang_thai == 'ChoCoc' }}">
+  <h2>Tiền cọc giữ phòng {{ nhan('DaThu' if yc.trang_thai_coc == 'DaNhan' else 'ChuaThu', TRANG_THAI_DAT_COC[yc.trang_thai_coc]) }}</h2>
+  <dl class="chi-doc">
+    <dt>Số tiền</dt><dd><strong>{{ yc.tien_coc_dat|vnd }}</strong> ({{ chinh_sach.SO_THANG_COC }} tháng tiền thuê)</dd>
+    <dt>Nội dung chuyển khoản</dt><dd><code>{{ yc.noi_dung_ck_coc }}</code></dd>
+    <dt>Khách đồng ý điều kiện thuê</dt><dd>{{ yc.thoi_diem_dong_y_dieu_kien|ngay }}</dd>
+    {% if yc.thoi_diem_bao_coc %}<dt>Khách báo đã chuyển</dt><dd>{{ yc.thoi_diem_bao_coc|ngay }}</dd>{% endif %}
+    {% if yc.thoi_diem_nhan_coc %}<dt>Đã nhận cọc</dt><dd>{{ yc.thoi_diem_nhan_coc|ngay }}{% if yc.ma_gd_coc %} · mã GD <code>{{ yc.ma_gd_coc }}</code>{% endif %}
+      <div class="nho">{{ 'Ngân hàng báo tự động' if not yc.nguoi_nhan_coc else 'Quản lý xác nhận' }}</div></dd>
+    {% elif yc.ma_gd_coc %}<dt>Giao dịch ngân hàng</dt><dd><code>{{ yc.ma_gd_coc }}</code><div class="nho">Đã có tiền vào nhưng chưa tự ghi nhận được (thiếu tiền hoặc phòng không còn trống) – kiểm tra sao kê rồi xử lý tay.</div></dd>{% endif %}
+  </dl>
+  {% if yc.trang_thai == 'ChoCoc' %}
+  <form method="post" action="{{ url_for('quan_ly.nhan_coc', yc_id=yc.id) }}" onsubmit="return confirm('Xác nhận đã nhận {{ yc.tien_coc_dat|vnd }} tiền cọc? Phòng sẽ được giữ và khách nhận email mời điền hồ sơ.')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="truong"><label for="ma_gd">Mã giao dịch trên sao kê (không bắt buộc)</label><input id="ma_gd" name="ma_gd" maxlength="64"></div>
+    <div class="nhom-nut"><button class="chinh" {{ 'disabled' if yc.can_ho.trang_thai != 'Trong' }}>Đã nhận tiền cọc – gửi link hồ sơ</button></div>
+  </form>
+  {% if yc.can_ho.trang_thai != 'Trong' %}<div class="thong-bao canh-bao">Phòng hiện {{ TRANG_THAI_CAN[yc.can_ho.trang_thai]|lower }} – không giữ được cho khách này; liên hệ khách để hoàn cọc hoặc đổi phòng.</div>{% endif %}
+  <p class="nho">Đối chiếu số tiền và nội dung trên sao kê ngân hàng trước khi xác nhận.</p>
+  {% endif %}
+</div>
+{% endif %}
 {% if ho_so %}
 <div class="the nhan-manh">
   <h2>Hồ sơ thuê {{ ho_so.ma_ho_so }} {{ nhan(ho_so.trang_thai, TRANG_THAI_HO_SO[ho_so.trang_thai]) }}</h2>
-  <p class="nho">Link riêng để khách điền hồ sơ (đã đưa vào thông báo):</p>
+  <p class="nho">Link riêng để khách điền hồ sơ (đã đưa vào thông báo) ·
+    {% if link_tt == 'HopLe' %}<span class="nhan tot">Còn hiệu lực đến {{ link_han|ngay }}</span>
+    {% elif link_tt == 'HetHan' %}<span class="nhan cho">Đã hết hạn {{ link_han|ngay }}</span>
+    {% else %}<span class="nhan xau">Đã thu hồi{% if ho_so.thu_hoi_luc %} {{ ho_so.thu_hoi_luc|ngay }}{% endif %}</span>{% endif %}</p>
+  {% if link_tt == 'HopLe' %}
   <div class="sao-chep"><code id="link-ho-so">{{ url_for('cong_khai.ho_so', ma=ho_so.ma_truy_cap, _external=True) }}</code>
     <button class="phu nho-gon" type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('link-ho-so').textContent)">Sao chép</button></div>
+  {% endif %}
+  {% if ho_so.trang_thai not in ('DaXacNhanKy', 'DaHuy') %}
+  <div class="nhom-nut">
+    {% if link_tt == 'HopLe' %}<form method="post" action="{{ url_for('quan_ly.thu_hoi_link_ho_so', yc_id=yc.id) }}" onsubmit="return confirm('Thu hồi link hồ sơ? Khách sẽ không mở được link hiện tại.')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="phu nguy-hiem">Thu hồi link</button></form>{% endif %}
+    <form method="post" action="{{ url_for('quan_ly.cap_lai_link_ho_so', yc_id=yc.id) }}" onsubmit="return confirm('Cấp link mới? Link cũ sẽ mất hiệu lực ngay.')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="phu">Cấp lại link mới</button></form>
+  </div>{% endif %}
 </div>
 {% endif %}
 {% if ds_thong_bao %}
