@@ -29,6 +29,16 @@ Tài khoản thử nghiệm (mật khẩu chung `Matkhau@123`, chỉ dùng trên
 .venv/bin/pytest -v --cov=app --cov-report=term-missing --junitxml=reports/ket-qua-kiem-thu.xml
 ```
 
+## Migration và kiểm tra CSDL
+
+Chạy bộ 44 ca kiểm tra quy tắc nghiệp vụ, ràng buộc và bảo toàn dữ liệu bằng Python 3.12, tại thư mục gốc repository:
+
+```bash
+python scripts/design_checks/chay_kiem_tra_v1.py
+```
+
+Lệnh này sử dụng DB kiểm thử tạm. Migration đề xuất nằm trong `migrations/`; chưa tự áp dụng vào DB ứng dụng. Xem [hướng dẫn kiểm tra CSDL](scripts/design_checks/README.md) để chạy hồi quy có migration và thử migration trên bản sao dữ liệu.
+
 ## Cấu trúc
 
 ```
@@ -39,5 +49,7 @@ app/
   routes/            tầng điều khiển (Flask blueprint)
   templates/, static/ tầng giao diện (responsive, có giao diện in)
 tests/               kiểm thử tự động (pytest)
+migrations/          migration CSDL đề xuất
+scripts/design_checks/ bộ kiểm tra thiết kế CSDL và công cụ đối chiếu
 ```
 # canho-app
