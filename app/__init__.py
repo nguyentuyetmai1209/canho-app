@@ -1,9 +1,12 @@
 """Ứng dụng web quản lý cho thuê căn hộ dịch vụ – bản chạy thử (Flask + SQLite)."""
 import os
+import secrets
+import hmac
+from datetime import timedelta
 import sqlite3
 from pathlib import Path
 
-from flask import Flask, render_template
+from flask import Flask, render_template, request, session, abort
 
 from . import db
 from .services import KhongCoQuyen
@@ -14,17 +17,45 @@ from .services.repair import BEN_CHIU, NGUON, TRANG_THAI, UU_TIEN
 def create_app(test_config: dict | None = None) -> Flask:
     app = Flask(__name__, instance_relative_config=True)
     app.config.from_mapping(
-        SECRET_KEY=os.environ.get("SECRET_KEY", "chi-dung-cho-moi-truong-phat-trien"),
+        SECRET_KEY=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
         DATABASE=str(Path(app.instance_path) / "canho.sqlite3"),
         UPLOAD_FOLDER=str(Path(app.instance_path) / "uploads"),
         MAX_CONTENT_LENGTH=26 * 1024 * 1024,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE") == "1",
+        PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
+        SESSION_REFRESH_EACH_REQUEST=False,
     )
     if test_config:
         app.config.update(test_config)
     Path(app.instance_path).mkdir(parents=True, exist_ok=True)
     Path(app.config["UPLOAD_FOLDER"]).mkdir(parents=True, exist_ok=True)
+
+    def csrf_token():
+        if not session.get("csrf_token"):
+            session["csrf_token"] = secrets.token_urlsafe(32)
+        return session["csrf_token"]
+
+    app.jinja_env.globals["csrf_token"] = csrf_token
+
+    @app.before_request
+    def kiem_tra_csrf():
+        if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+            expected = session.get("csrf_token")
+            provided = request.form.get("csrf_token", "") or request.headers.get("X-CSRF-Token", "")
+            if not expected or not hmac.compare_digest(expected.encode(), provided.encode()):
+                abort(400, description="CSRF token không hợp lệ")
+
+    @app.errorhandler(400)
+    def loi_400(e):
+        return render_template("loi.html", thong_diep=e.description), 400
+
+    @app.after_request
+    def bao_ve_cache(response):
+        if request.endpoint and request.endpoint != "static":
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
     app.teardown_appcontext(db.close_db)
 

@@ -17,7 +17,7 @@
     {% if g.tk.vai_tro == 'QuanLy' %}<a href="{{ url_for('finance.bao_cao') }}">Báo cáo</a>{% endif %}
   </nav>
   <span class="nho" style="color:#dfe7f5">{{ g.tk.ten_dang_nhap }} · {{ 'Người quản lý' if g.tk.vai_tro == 'QuanLy' else 'Khách thuê' }}</span>
-  <form method="post" action="{{ url_for('auth.dang_xuat') }}"><button>Đăng xuất</button></form>
+  <form method="post" action="{{ url_for('auth.dang_xuat') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Đăng xuất</button></form>
 </header>
 {% endif %}
 <main>

@@ -1,6 +1,20 @@
 import sqlite3
 
 import pytest
+from flask.testing import FlaskClient
+import secrets
+
+
+class CSRFTestClient(FlaskClient):
+    def post(self, *args, **kwargs):
+        if not kwargs.pop("without_csrf", False):
+            with self.session_transaction() as sess:
+                token = sess.setdefault("csrf_token", secrets.token_urlsafe(32))
+            data = dict(kwargs.get("data") or {})
+            data.setdefault("csrf_token", token)
+            kwargs["data"] = data
+        return super().post(*args, **kwargs)
+
 
 from app import create_app, db
 
@@ -12,6 +26,7 @@ def app(tmp_path):
     conn = sqlite3.connect(app.config["DATABASE"], isolation_level=None)
     db.init_db(conn, with_demo_payments=False)
     conn.close()
+    app.test_client_class = CSRFTestClient
     return app
 
 

@@ -3,7 +3,7 @@
 {% block content %}
 <div class="the dang-nhap">
   <h1>Đăng nhập</h1>
-  <form method="post" class="dong">
+  <form method="post" class="dong"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label for="ten_dang_nhap">Tên đăng nhập</label>
     <input id="ten_dang_nhap" name="ten_dang_nhap" autocomplete="username" required>
     <label for="mat_khau">Mật khẩu</label>

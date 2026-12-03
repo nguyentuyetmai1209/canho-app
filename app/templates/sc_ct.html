@@ -18,7 +18,7 @@
 <div class="the khong-in">
   <h2>Cập nhật xử lý</h2>
   {% for moi in buoc %}
-  <form method="post" action="{{ url_for('repair.cap_nhat', yc_id=yc.id) }}" class="dong" style="margin-bottom:12px">
+  <form method="post" action="{{ url_for('repair.cap_nhat', yc_id=yc.id) }}" class="dong" style="margin-bottom:12px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="trang_thai_moi" value="{{ moi }}">
     <input type="hidden" name="phien_ban" value="{{ yc.phien_ban }}">
     {% if (yc.trang_thai, moi) == ('DangXuLy', 'ChoXacNhan') %}
@@ -44,7 +44,7 @@
 {% if g.tk.vai_tro == 'QuanLy' and yc.trang_thai not in ('HoanThanh', 'TuChoi', 'DaHuy') %}
 <div class="the khong-in">
   <h2>Phân loại và ưu tiên</h2>
-  <form method="post" action="{{ url_for('repair.phan_loai', yc_id=yc.id) }}" class="dong">
+  <form method="post" action="{{ url_for('repair.phan_loai', yc_id=yc.id) }}" class="dong"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="hang">
       <div><label for="muc_uu_tien">Mức độ ưu tiên</label><select id="muc_uu_tien" name="muc_uu_tien">{% for k, v in UU_TIEN.items() %}<option value="{{ k }}" {{ 'selected' if yc.muc_uu_tien == k }}>{{ v }}</option>{% endfor %}</select></div>
       <div><label for="nguoi_thuc_hien_sua">Người/đơn vị thực hiện</label><input id="nguoi_thuc_hien_sua" name="nguoi_thuc_hien_sua" value="{{ yc.nguoi_thuc_hien_sua or '' }}"></div>

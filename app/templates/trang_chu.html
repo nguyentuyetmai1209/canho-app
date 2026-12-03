@@ -1,14 +1,42 @@
 {% extends "base.html" %}
 {% block content %}
+
 <h1>Xin chào, {{ ten }}</h1>
+
 <div class="luoi">
-  <div class="the"><div class="nho">Hóa đơn {{ 'trong phạm vi' if g.tk.vai_tro == 'QuanLy' else 'của bạn' }}</div><div class="so">{{ hoa_don|length }}</div></div>
-  <div class="the"><div class="nho">Công nợ còn phải thu</div><div class="so">{{ cong_no|vnd }}</div></div>
-  <div class="the"><div class="nho">Yêu cầu sửa chữa</div><div class="so">{{ so_yc }}</div></div>
-  <div class="the"><div class="nho">Đang chờ tiếp nhận</div><div class="so">{{ dem.get('ChoTiepNhan', 0) }}</div></div>
+  <div class="the">
+    <div class="nho">Hóa đơn {{ 'trong phạm vi' if g.tk.vai_tro == 'QuanLy' else 'của bạn' }}</div>
+    <div class="so">{{ hoa_don|length }}</div>
+  </div>
+
+  <div class="the">
+    <div class="nho">Công nợ còn phải thu</div>
+    <div class="so">{{ cong_no|vnd }}</div>
+  </div>
+
+  <div class="the">
+    <div class="nho">Yêu cầu sửa chữa</div>
+    <div class="so">{{ so_yc }}</div>
+  </div>
+
+  <div class="the">
+    <div class="nho">Đang chờ tiếp nhận</div>
+    <div class="so">{{ dem.get('ChoTiepNhan', 0) }}</div>
+  </div>
 </div>
+
 <div class="the">
-  <a class="nut" href="{{ url_for('finance.danh_sach') }}">Xem hóa đơn</a>
-  <a class="nut" href="{{ url_for('repair.tao_moi') }}">{{ 'Ghi nhận yêu cầu thay khách' if g.tk.vai_tro == 'QuanLy' else 'Gửi yêu cầu sửa chữa' }}</a>
+  <a class="nut" href="{{ url_for('finance.danh_sach') }}">
+    Xem hóa đơn
+  </a>
+
+  {% if co_hop_dong %}
+  <a class="nut" href="{{ url_for('repair.tao_moi') }}">
+    {{ 'Ghi nhận yêu cầu thay khách' if g.tk.vai_tro == 'QuanLy' else 'Gửi yêu cầu sửa chữa' }}
+  </a>
+  {% elif g.tk.vai_tro == 'KhachThue' %}
+  <p>Bạn không có hợp đồng thuê đang hiệu lực nên không thể gửi yêu cầu sửa chữa mới.</p>
+  {% endif %}
 </div>
+
 {% endblock %}

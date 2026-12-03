@@ -2,7 +2,7 @@
 import uuid
 from pathlib import Path
 
-from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for, abort
 
 from ..db import get_db
 from ..services import LoiNghiepVu, repair
@@ -32,6 +32,14 @@ def danh_sach():
 @can_dang_nhap
 def tao_moi():
     conn = get_db()
+
+    if not _can_ho_cua_toi(conn):
+        abort(
+            403,
+            description="Không có hợp đồng thuê đang hiệu lực "
+                    "để gửi yêu cầu sửa chữa mới."
+          )
+    
     if request.method == "POST":
         f = request.form
         tep = [t for t in request.files.getlist("anh") if t and t.filename]
