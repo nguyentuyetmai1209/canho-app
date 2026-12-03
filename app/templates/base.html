@@ -13,6 +13,11 @@
   <nav>
     <a href="{{ url_for('auth.trang_chu') }}">Trang chủ</a>
     <a href="{{ url_for('finance.danh_sach') }}">Hóa đơn</a>
+    {% if g.tk.vai_tro == 'QuanLy' %}
+    <a href="{{ url_for('dien_nuoc_hoa_don.dien_nuoc') }}">Điện nước</a>
+    <a href="{{ url_for('dien_nuoc_hoa_don.cau_hinh_phi') }}">Cấu hình phí</a>
+    <a href="{{ url_for('dien_nuoc_hoa_don.lap') }}">Lập hóa đơn</a>
+    {% endif %}
     <a href="{{ url_for('repair.danh_sach') }}">Sửa chữa</a>
     {% if g.tk.vai_tro == 'QuanLy' %}<a href="{{ url_for('finance.bao_cao') }}">Báo cáo</a>{% endif %}
   </nav>

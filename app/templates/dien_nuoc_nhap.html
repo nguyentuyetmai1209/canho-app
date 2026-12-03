@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Ghi chỉ số điện nước{% endblock %}
+{% block content %}
+<h1>Ghi chỉ số điện nước</h1>
+<p>Mỗi căn hộ/kỳ chỉ ghi một bộ chỉ số. Kỳ đầu cần ghi chú chỉ số bàn giao. Ngày chốt là ngày cuối tháng.</p>
+<form method="post" class="the-bang">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+ <p><label>Căn hộ <select name="can_ho_id" required>{% for c in can_ho %}<option value="{{ c.id }}">{{ c.ma_can_ho }}</option>{% endfor %}</select></label></p>
+ <p><label>Kỳ (MM/YYYY) <input name="ky" placeholder="11/2026" required pattern="(0[1-9]|1[0-2])/[0-9]{4}"></label></p>
+ <p><label>Ngày chốt chỉ số <input name="ngay_ghi" type="date" required></label></p>
+ <p><label>Chỉ số điện cũ <input name="dien_cu" type="number" min="0" step="any" required></label>
+ <label>Điện mới <input name="dien_moi" type="number" min="0" step="any" required></label></p>
+ <p><label>Chỉ số nước cũ <input name="nuoc_cu" type="number" min="0" step="any" required></label>
+ <label>Nước mới <input name="nuoc_moi" type="number" min="0" step="any" required></label></p>
+ <p><label>Ghi chú (bắt buộc ở kỳ đầu) <input name="ghi_chu" placeholder="Chỉ số bàn giao lúc bắt đầu..."></label></p>
+ <p><label><input type="checkbox" name="xac_nhan_cung_cong_to" value="1" required>
+ Xác nhận 2 lần đo trên cùng công tơ; không có thay/quay vòng công tơ.</label></p>
+ <button type="submit">Lưu chỉ số</button>
+</form>
+<h2>Chỉ số đã ghi (50 bản gần nhất)</h2>
+<div class="cuon"><table class="the-bang"><thead><tr><th>Căn hộ</th><th>Kỳ</th><th>Điện cũ → mới</th><th>Nước cũ → mới</th></tr></thead>
+<tbody>{% for x in bang %}<tr><td>{{ x.ma_can_ho }}</td><td>{{ x.ky }}</td><td>{{ x.dien_cu }} → {{ x.dien_moi }}</td><td>{{ x.nuoc_cu }} → {{ x.nuoc_moi }}</td></tr>
+{% else %}<tr><td colspan="4">Chưa ghi chỉ số</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}
