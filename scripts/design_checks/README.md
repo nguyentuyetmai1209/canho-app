@@ -1,6 +1,18 @@
 # Kiểm tra thiết kế CSDL
 
-Migration đề xuất và bộ kiểm tra quy tắc/CSDL cho kiến trúc Flask/Jinja2/SQLite hiện có. Chưa tích hợp routes hoặc giao diện mới vào ứng dụng. Hồ sơ Word, Excel và sơ đồ được nộp riêng qua bảng phân công của nhóm.
+Migration đề xuất và bộ kiểm tra quy tắc nghiệp vụ, ràng buộc và bảo toàn dữ liệu trên SQLite. Chạy từ thư mục gốc repository.
+
+## Thành phần
+
+| File | Mục đích |
+| --- | --- |
+| `../../migrations/MIG_001_thiet_ke_chot_v1.sql` | Bổ sung cấu trúc dữ liệu và ràng buộc theo thiết kế |
+| `chay_kiem_tra_v1.py` | Chạy toàn bộ 44 ca và lưu kết quả |
+| `test_thiet_ke_chot_v1.py` | Kiểm tra quy tắc, trạng thái, migration và bảo toàn dữ liệu |
+| `fixtures_database.py` | Tạo dữ liệu mẫu trong DB kiểm thử |
+| `quy_tac_tham_chieu_v1.py` | Quy tắc tính phí và vòng đời hợp đồng để đối chiếu |
+| `apply_design_copy.py` | Áp dụng migration lên bản sao mới và đối chiếu dữ liệu gốc |
+| `pytest_migration_v1.py` | Nạp migration vào DB fixture khi chạy hồi quy ứng dụng |
 
 ## Chạy 44 ca kiểm tra
 
@@ -28,11 +40,11 @@ Plugin chỉ áp dụng migration trên cơ sở dữ liệu tạm do fixture ki
 ## Thử migration trên bản sao dữ liệu
 
 ```powershell
-python scripts/design_checks/apply_design_copy.py --source <DB_nguon> --output <DB_dich_moi> --migration migrations/MIG_001_thiet_ke_chot_v1.sql --report <tep_ket_qua.json>
+python scripts/design_checks/apply_design_copy.py --source "instance/canho.sqlite3" --output "reports/canho_design.sqlite3" --migration "migrations/MIG_001_thiet_ke_chot_v1.sql" --report "reports/doi_chieu_migration.json"
 ```
 
-DB nguồn phải là baseline sạch. Công cụ mở nguồn chỉ đọc, tạo bản sao mới, kiểm tra khóa ngoại và so sánh dữ liệu gốc. Đích đã tồn tại sẽ bị từ chối. Không tự áp dụng migration vào DB ứng dụng đang dùng; cần review tương thích với các nhánh triển khai trước khi tích hợp.
+Ví dụ trên yêu cầu DB nguồn `instance/canho.sqlite3` đã tồn tại; thay đường dẫn nếu DB nằm ở nơi khác. DB nguồn phải dùng schema gốc, chưa áp dụng migration này. Công cụ mở nguồn chỉ đọc, tạo bản sao mới, kiểm tra khóa ngoại và so sánh dữ liệu gốc. Đích đã tồn tại sẽ bị từ chối; chọn tên mới cho lần chạy tiếp theo. Migration cần được review tương thích với các nhánh triển khai trước khi tích hợp vào ứng dụng.
 
 ## Phạm vi
 
-Migration bổ sung dữ liệu điện nước/đơn giá theo kỳ, nguồn hóa đơn, phạm vi khách, lịch sử và kết thúc hợp đồng, phiên bản cập nhật và request key. `quy_tac_tham_chieu_v1.py` là mã quy tắc để đối chiếu thiết kế, chưa được nối vào Flask service. Kiểm tra đạt trên schema thiết kế chưa chứng minh các routes/giao diện mới đã hoạt động hoặc đã nghiệm thu.
+Migration bổ sung dữ liệu điện nước/đơn giá theo kỳ, nguồn hóa đơn, phạm vi khách, lịch sử và kết thúc hợp đồng, phiên bản cập nhật và request key. `quy_tac_tham_chieu_v1.py` là mã quy tắc để đối chiếu thiết kế, chưa được nối vào Flask service. Routes và giao diện mới cần được kiểm thử riêng sau khi tích hợp.
