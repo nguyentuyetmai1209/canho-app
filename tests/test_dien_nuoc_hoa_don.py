@@ -1,6 +1,6 @@
-"""BĂ i kiá»ƒm tra service trĂªn CSDL demo má»›i vĂ  MIG-001 cá»§a Äá»©c.
+"""Bài kiểm tra service trên CSDL demo mới và MIG-001 của Đức.
 
-Cháº¡y trong repo gá»‘c sau khi bá»• sung file theo README. KhĂ´ng Ä‘á»¥ng DB tháº­t.
+Chạy trong repo gốc sau khi bổ sung file theo README. Không đụng DB thật.
 """
 from pathlib import Path
 
@@ -21,7 +21,7 @@ def migrated_conn(conn):
 
 def chi_so(migrated_conn, tk, *, ma_can_ho='CH-302', ky='11/2026',
            dien_cu='100', dien_moi='130', nuoc_cu='20', nuoc_moi='21',
-           ngay_ghi='2026-11-30', ghi_chu='Chá»‰ sá»‘ bĂ n giao ká»³ Ä‘áº§u', quyen='ql02'):
+           ngay_ghi='2026-11-30', ghi_chu='Chỉ số bàn giao kỳ đầu', quyen='ql02'):
     canho = migrated_conn.execute('SELECT id FROM can_ho WHERE ma_can_ho=?', (ma_can_ho,)).fetchone()[0]
     return S.ghi_chi_so(migrated_conn, tk(quyen), can_ho_id=canho, ky=ky,
                         dien_cu=dien_cu, dien_moi=dien_moi, nuoc_cu=nuoc_cu, nuoc_moi=nuoc_moi,
@@ -51,26 +51,26 @@ def test_ghi_chi_so_va_cau_hinh_phi(migrated_conn, tk):
 
 
 def test_ky_dau_phai_co_chu_thich(migrated_conn, tk):
-    with pytest.raises(LoiNghiepVu, match='Ká»³ Ä‘áº§u'):
+    with pytest.raises(LoiNghiepVu, match='Kỳ đầu'):
         chi_so(migrated_conn, tk, ghi_chu='')
     assert migrated_conn.execute('SELECT COUNT(*) FROM chi_so_dien_nuoc').fetchone()[0] == 0
 
 
 def test_chi_so_moi_khong_duoc_nho_hon_cu(migrated_conn, tk):
-    with pytest.raises(LoiNghiepVu, match='nhá» hÆ¡n'):
+    with pytest.raises(LoiNghiepVu, match='nhỏ hơn'):
         chi_so(migrated_conn, tk, dien_moi='99')
 
 
 def test_chi_so_khong_duoc_trung(migrated_conn, tk):
     chi_so(migrated_conn, tk)
-    with pytest.raises(LoiNghiepVu, match='ÄĂ£ cĂ³'):
+    with pytest.raises(LoiNghiepVu, match='Đã có'):
         chi_so(migrated_conn, tk)
     assert migrated_conn.execute('SELECT COUNT(*) FROM chi_so_dien_nuoc').fetchone()[0] == 1
 
 
 def test_noi_tiep_chi_so_ky_lien_ke(migrated_conn, tk):
     chi_so(migrated_conn, tk, ky='10/2026', ngay_ghi='2026-10-31')
-    with pytest.raises(LoiNghiepVu, match='ká»³ trÆ°á»›c'):
+    with pytest.raises(LoiNghiepVu, match='kỳ trước'):
         chi_so(migrated_conn, tk, dien_cu='101')
     chi_so(migrated_conn, tk, ghi_chu='', dien_cu='130', dien_moi='160', nuoc_cu='21', nuoc_moi='22')
     assert migrated_conn.execute('SELECT COUNT(*) FROM chi_so_dien_nuoc').fetchone()[0] == 2
@@ -78,7 +78,7 @@ def test_noi_tiep_chi_so_ky_lien_ke(migrated_conn, tk):
 
 def test_thieu_ky_truoc_chang_lap_hoa_don_tu_dong(migrated_conn, tk):
     chi_so(migrated_conn, tk, ky='10/2026', ngay_ghi='2026-10-31')
-    with pytest.raises(LoiNghiepVu, match='Thiáº¿u chá»‰ sá»‘'):
+    with pytest.raises(LoiNghiepVu, match='Thiếu chỉ số'):
         chi_so(migrated_conn, tk, ky='12/2026', ngay_ghi='2026-12-31')
 
 
@@ -92,7 +92,7 @@ def test_pham_vi_va_quyen(migrated_conn, tk):
 
 
 def test_lap_hoa_don_tu_dong_rollback_khi_thieu_du_lieu(migrated_conn, tk):
-    with pytest.raises(LoiNghiepVu, match='ChÆ°a Ä‘á»§'):
+    with pytest.raises(LoiNghiepVu, match='Chưa đủ'):
         S.lap_hoa_don(migrated_conn, tk('ql02'), hop_dong_id=hop_id(migrated_conn),
                        ky='11/2026', ngay_lap='2026-12-01')
     assert migrated_conn.execute('SELECT COUNT(*) FROM hoa_don').fetchone()[0] == 6
@@ -110,7 +110,7 @@ def test_lap_hoa_don_4_dong_tong_khop_va_nguon(migrated_conn, tk):
     assert migrated_conn.execute('SELECT COUNT(*) FROM nguon_lap_hoa_don WHERE hoa_don_id=?',
                                  (res['id'],)).fetchone()[0] == 1
     assert migrated_conn.execute('SELECT trang_thai FROM hoa_don WHERE id=?', (res['id'],)).fetchone()[0] == 'ChuaThanhToan'
-    with pytest.raises(LoiNghiepVu, match='Ä‘Ă£ cĂ³ hĂ³a Ä‘Æ¡n'):
+    with pytest.raises(LoiNghiepVu, match='đã có hóa đơn'):
         S.lap_hoa_don(migrated_conn, tk('ql02'), hop_dong_id=hop_id(migrated_conn),
                        ky='11/2026', ngay_lap='2026-12-01')
     assert migrated_conn.execute('SELECT COUNT(*) FROM hoa_don').fetchone()[0] == 7
@@ -129,14 +129,14 @@ def test_hoa_don_da_phat_hanh_khoa_nguon(migrated_conn, tk):
 
 
 def test_chua_duoc_lap_truoc_ngay_dau_thang_sau(migrated_conn, tk):
-    with pytest.raises(LoiNghiepVu, match='thĂ¡ng sau'):
+    with pytest.raises(LoiNghiepVu, match='tháng sau'):
         S.lap_hoa_don(migrated_conn, tk('ql02'), hop_dong_id=hop_id(migrated_conn),
                        ky='11/2026', ngay_lap='2026-11-30')
 
 
 def test_cau_hinh_phi_khong_trung(migrated_conn, tk):
     phi(migrated_conn, tk)
-    with pytest.raises(LoiNghiepVu, match='ÄĂ£ cĂ³ cáº¥u hĂ¬nh'):
+    with pytest.raises(LoiNghiepVu, match='Đã có cấu hình'):
         phi(migrated_conn, tk)
     assert migrated_conn.execute('SELECT COUNT(*) FROM cau_hinh_phi_ky').fetchone()[0] == 1
 
@@ -144,12 +144,12 @@ def test_cau_hinh_phi_khong_trung(migrated_conn, tk):
 def test_block_khi_2_hop_dong_cho_cung_can_ho_trong_ky(migrated_conn, tk):
     chi_so(migrated_conn, tk)
     phi(migrated_conn, tk)
-    # Má»™t há»£p Ä‘á»“ng lá»‹ch sá»­ khĂ¡c cÅ©ng giao thĂ¡ng 11 -> khĂ´ng tá»± tĂ¡ch má»™t bá»™ chá»‰ sá»‘.
+    # Một hợp đồng lịch sử khác cũng giao tháng 11 -> không tự tách một bộ chỉ số.
     migrated_conn.execute("""INSERT INTO hop_dong
       (ma_hop_dong,can_ho_id,khach_thue_id,ngay_lap,ngay_bat_dau,ngay_ket_thuc,
        gia_thue,tien_coc,han_thanh_toan,trang_thai)
        VALUES ('HD-KY-TRUNG',6,7,'2026-11-01','2026-11-01','2026-11-15',
                3000000,0,5,'DaKetThuc')""")
-    with pytest.raises(LoiNghiepVu, match='nhiá»u há»£p Ä‘á»“ng'):
+    with pytest.raises(LoiNghiepVu, match='nhiều hợp đồng'):
         S.lap_hoa_don(migrated_conn, tk('ql02'), hop_dong_id=hop_id(migrated_conn),
                        ky='11/2026', ngay_lap='2026-12-01')
