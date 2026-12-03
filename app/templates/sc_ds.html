@@ -15,7 +15,13 @@
     <div><button class="chinh">Lọc</button></div>
   </div>
 </form>
-<a class="nut khong-in" href="{{ url_for('repair.tao_moi') }}">{{ 'Ghi nhận yêu cầu thay khách' if g.tk.vai_tro == 'QuanLy' else 'Gửi yêu cầu mới' }}</a>
+{% if can_ho %}
+<a class="nut khong-in" href="{{ url_for('repair.tao_moi') }}">
+  {{ 'Ghi nhận yêu cầu thay khách' if g.tk.vai_tro == 'QuanLy' else 'Gửi yêu cầu mới' }}
+</a>
+{% elif g.tk.vai_tro == 'KhachThue' %}
+<p>Bạn không có hợp đồng thuê đang hiệu lực nên không thể gửi yêu cầu sửa chữa mới.</p>
+{% endif %}
 <div class="cuon" style="margin-top:12px">
 <table class="the-bang">
   <thead><tr><th>Mã</th><th>Căn hộ</th><th>Tiêu đề</th><th>Ưu tiên</th><th>Nguồn</th><th>Ngày gửi</th><th>Trạng thái</th></tr></thead>

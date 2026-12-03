@@ -29,6 +29,8 @@ def kiem_tra_can_ho(conn: sqlite3.Connection, tk, can_ho_id: int, can_hop_dong_h
         if ch["toa_nha"] != tk["pham_vi"]:
             raise KhongCoQuyen("Căn hộ ngoài phạm vi quản lý")
         return
+    if not la_khach(tk):
+        raise KhongCoQuyen("Vai trò không hợp lệ")
     sql = "SELECT 1 FROM hop_dong WHERE can_ho_id=? AND khach_thue_id=?"
     if can_hop_dong_hieu_luc:
         sql += " AND trang_thai='HieuLuc'"

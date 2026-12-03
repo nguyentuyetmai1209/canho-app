@@ -3,7 +3,7 @@
 {% block content %}
 <div class="the">
   <h1>{{ 'Ghi nhận yêu cầu thay khách thuê' if g.tk.vai_tro == 'QuanLy' else 'Gửi yêu cầu sửa chữa' }}</h1>
-  <form method="post" enctype="multipart/form-data" class="dong">
+  <form method="post" enctype="multipart/form-data" class="dong"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label for="can_ho_id">Căn hộ</label>
     <select id="can_ho_id" name="can_ho_id" required>
       {% for c in can_ho %}<option value="{{ c.id }}" {{ 'selected' if f.get('can_ho_id')|int == c.id }}>{{ c.ma_can_ho }}</option>{% endfor %}
